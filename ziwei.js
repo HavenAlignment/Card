@@ -164,29 +164,83 @@ export function initZiwei(showToast) {
     });
   });
 
+  // Helper: fetch canonical decadal list from iztro's decadalList() with safe fallback
+  function getAllDecadals(chart) {
+    if (!chart) return [];
+    const birthYear = Number.parseInt(String(chart.solarDate || "").split("-")[0], 10);
+    if (typeof chart.decadalList === "function") {
+      try {
+        const list = chart.decadalList();
+        if (Array.isArray(list) && list.length > 0) {
+          return list.map((item) => {
+            const palace = chart.palaces[item.index] || chart.palaces.find((p) => p.earthlyBranch === item.earthlyBranch);
+            const stem = item.heavenlyStem || palace?.heavenlyStem || "";
+            const branch = item.earthlyBranch || palace?.earthlyBranch || "";
+            // Prefer STEM_SIHUA[stem] (guaranteed Traditional Chinese matching zh-TW stars)
+            const mutagen = STEM_SIHUA[stem] || item.mutagen || [];
+            return {
+              palace,
+              palaceIndex: item.index,
+              range: item.ageRange,
+              startYear: item.yearRange?.[0] ?? (Number.isInteger(birthYear) ? birthYear + item.ageRange[0] - 1 : null),
+              endYear: item.yearRange?.[1] ?? (Number.isInteger(birthYear) ? birthYear + item.ageRange[1] - 1 : null),
+              heavenlyStem: stem,
+              earthlyBranch: branch,
+              mutagen,
+              palaceNames: item.palaceNames
+            };
+          });
+        }
+      } catch (e) {
+        console.warn("decadalList fallback:", e);
+      }
+    }
+
+    return chart.palaces
+      .filter((p) => Array.isArray(p.decadal?.range) && p.decadal.range.length === 2)
+      .sort((a, b) => a.decadal.range[0] - b.decadal.range[0])
+      .map((p) => {
+        const idx = chart.palaces.indexOf(p);
+        const [sAge, eAge] = p.decadal.range;
+        const palaceNames = new Array(12);
+        for (let step = 0; step < 12; step++) {
+          palaceNames[(idx - step + 12) % 12] = PALACE_SEQUENCE_CCW[step];
+        }
+        return {
+          palace: p,
+          palaceIndex: idx,
+          range: [sAge, eAge],
+          startYear: Number.isInteger(birthYear) ? birthYear + sAge - 1 : null,
+          endYear: Number.isInteger(birthYear) ? birthYear + eAge - 1 : null,
+          heavenlyStem: p.heavenlyStem,
+          earthlyBranch: p.earthlyBranch,
+          mutagen: STEM_SIHUA[p.heavenlyStem] || [],
+          palaceNames
+        };
+      });
+  }
+
   // Populate decadal select with all 12 10-year decadals sorted by age
   function populateDecadalSelect(chart) {
     if (!decadalSelect || !chart) return;
-    const birthYear = Number.parseInt(String(chart.solarDate || "").split("-")[0], 10);
-    const nowAge = getCurrentNominalAge(chart, new Date().getFullYear());
-    const sorted = chart.palaces
-      .filter((p) => Array.isArray(p.decadal?.range) && p.decadal.range.length === 2)
-      .sort((a, b) => a.decadal.range[0] - b.decadal.range[0]);
+    const nowYear = new Date().getFullYear();
+    const list = getAllDecadals(chart);
 
     decadalSelect.replaceChildren();
-    let defaultBranch = sorted[0]?.earthlyBranch || null;
+    let defaultBranch = list[0]?.earthlyBranch || null;
 
-    sorted.forEach((p) => {
-      const [sAge, eAge] = p.decadal.range;
-      const isNow = nowAge !== null && nowAge >= sAge && nowAge <= eAge;
-      if (isNow) defaultBranch = p.earthlyBranch;
+    list.forEach((d) => {
+      const [sAge, eAge] = d.range;
+      const isNow =
+        d.startYear !== null && d.endYear !== null
+          ? nowYear >= d.startYear && nowYear <= d.endYear
+          : false;
+      if (isNow) defaultBranch = d.earthlyBranch;
 
       const opt = document.createElement("option");
-      opt.value = p.earthlyBranch;
-      const yearSpan = Number.isInteger(birthYear)
-        ? `${birthYear + sAge - 1}~${birthYear + eAge - 1}年`
-        : "";
-      opt.textContent = `${sAge}~${eAge}歲（${p.heavenlyStem}${p.earthlyBranch} · ${p.name}${yearSpan ? ` · ${yearSpan}` : ""}${isNow ? " · 目前" : ""}）`;
+      opt.value = d.earthlyBranch;
+      const yearSpan = d.startYear && d.endYear ? `${d.startYear}~${d.endYear}年` : "";
+      opt.textContent = `${sAge}~${eAge}歲（${d.heavenlyStem}${d.earthlyBranch} · ${d.palace?.name || ""}${yearSpan ? ` · ${yearSpan}` : ""}${isNow ? " · 目前" : ""}）`;
       decadalSelect.appendChild(opt);
     });
 
@@ -281,54 +335,19 @@ export function initZiwei(showToast) {
     }
   }
 
-  function computeSelectedDecadalData(chart) {
+  function computeSelectedDecadalData(chart, forYear = null) {
     if (!chart) return null;
-    const palaceIdx = chart.palaces.findIndex((p) => p.earthlyBranch === selectedDecadalBranch);
-    const decPalace = palaceIdx !== -1 ? chart.palaces[palaceIdx] : null;
-    if (!decPalace) return null;
+    const list = getAllDecadals(chart);
+    if (list.length === 0) return null;
 
-    const birthYear = Number.parseInt(String(chart.solarDate || "").split("-")[0], 10);
-    const [sAge, eAge] = decPalace.decadal?.range || [0, 0];
-
-    // Prefer iztro's exact horoscope.decadal for a year safely inside this decadal
-    let iztroDec = null;
-    if (chart.horoscope && Number.isInteger(birthYear) && sAge > 0) {
-      const sampleYear = birthYear + sAge + 1;
-      try {
-        const h = chart.horoscope(`${sampleYear}-06-15`);
-        if (h?.decadal?.earthlyBranch === decPalace.earthlyBranch) {
-          iztroDec = h.decadal;
-        }
-      } catch {
-        // Fall through to deterministic calculation below
-      }
+    if (Number.isInteger(forYear)) {
+      const byYear = list.find(
+        (d) => d.startYear !== null && d.endYear !== null && forYear >= d.startYear && forYear <= d.endYear
+      );
+      if (byYear) return byYear;
     }
 
-    const mutagen =
-      Array.isArray(iztroDec?.mutagen) && iztroDec.mutagen.length === 4
-        ? iztroDec.mutagen
-        : STEM_SIHUA[decPalace.heavenlyStem] || [];
-
-    let palaceNames = iztroDec?.palaceNames;
-    if (!Array.isArray(palaceNames) || palaceNames.length !== 12) {
-      palaceNames = new Array(12);
-      for (let step = 0; step < 12; step++) {
-        const targetIdx = (palaceIdx - step + 12) % 12;
-        palaceNames[targetIdx] = PALACE_SEQUENCE_CCW[step];
-      }
-    }
-
-    return {
-      palace: decPalace,
-      palaceIndex: palaceIdx,
-      range: [sAge, eAge],
-      startYear: Number.isInteger(birthYear) ? birthYear + sAge - 1 : null,
-      endYear: Number.isInteger(birthYear) ? birthYear + eAge - 1 : null,
-      heavenlyStem: decPalace.heavenlyStem,
-      earthlyBranch: decPalace.earthlyBranch,
-      mutagen,
-      palaceNames
-    };
+    return list.find((d) => d.earthlyBranch === selectedDecadalBranch) || list[0];
   }
 
   function updateHoroscope() {
@@ -366,27 +385,30 @@ export function initZiwei(showToast) {
     brightEl.textContent = star.brightness || "\u00A0";
     col.appendChild(brightEl);
 
+    // 1. 本命（生年）四化：實心方塊（祿/權/科/忌）
     if (star.mutagen) {
       const mutEl = document.createElement("span");
-      mutEl.className = `zw-mutagen-box ${MUTAGEN_CLASS[star.mutagen] || ""}`;
+      mutEl.className = `zw-mutagen-box zw-mutagen-box--natal ${MUTAGEN_CLASS[star.mutagen] || ""}`;
       mutEl.title = `生年化${star.mutagen}`;
       mutEl.textContent = star.mutagen;
       col.appendChild(mutEl);
     }
 
+    // 2. 大限四化：藍框膠囊標章（限祿/限權/限科/限忌）
     if (decadalMutagen) {
       const decMutEl = document.createElement("span");
-      decMutEl.className = `zw-mutagen-box zw-mutagen-box--decadal ${MUTAGEN_CLASS[decadalMutagen] || ""}`;
+      decMutEl.className = `zw-mutagen-pill zw-mutagen-pill--decadal ${MUTAGEN_CLASS[decadalMutagen] || ""}`;
       decMutEl.title = `大限化${decadalMutagen}`;
-      decMutEl.textContent = decadalMutagen;
+      decMutEl.textContent = `限${decadalMutagen}`;
       col.appendChild(decMutEl);
     }
 
+    // 3. 流年四化：金框標章（流祿/流權/流科/流忌）
     if (yearlyMutagen) {
       const yrMutEl = document.createElement("span");
-      yrMutEl.className = `zw-mutagen-box zw-mutagen-box--flow ${MUTAGEN_CLASS[yearlyMutagen] || ""}`;
+      yrMutEl.className = `zw-mutagen-pill zw-mutagen-pill--yearly ${MUTAGEN_CLASS[yearlyMutagen] || ""}`;
       yrMutEl.title = `流年化${yearlyMutagen}`;
-      yrMutEl.textContent = yearlyMutagen;
+      yrMutEl.textContent = `流${yearlyMutagen}`;
       col.appendChild(yrMutEl);
     }
 
@@ -505,26 +527,32 @@ export function initZiwei(showToast) {
 
     // Map yearly & decadal horoscope items
     const yr = currentHoroscope?.yearly;
-    const dec = currentDecadalData;
+    // In yearly mode, also show the decadal that covers currentTargetYear; in decadal mode, use user-selected decadal
+    const dec =
+      currentScope === "yearly"
+        ? computeSelectedDecadalData(chart, currentTargetYear)
+        : currentDecadalData;
     const decPalace = dec?.palace || null;
 
+    const yearlyMutagenStars = yr?.heavenlyStem
+      ? STEM_SIHUA[yr.heavenlyStem] || yr.mutagen || []
+      : yr?.mutagen || [];
     const yearlyMutagenMap = new Map(); // starName -> "祿"|"權"|"科"|"忌"
-    if (yr?.mutagen && Array.isArray(yr.mutagen)) {
-      yr.mutagen.forEach((starName, idx) => {
-        if (starName && MUTAGEN_SYMBOLS[idx]) {
-          yearlyMutagenMap.set(starName, MUTAGEN_SYMBOLS[idx]);
-        }
-      });
-    }
+    yearlyMutagenStars.forEach((starName, idx) => {
+      if (starName && MUTAGEN_SYMBOLS[idx]) {
+        yearlyMutagenMap.set(starName, MUTAGEN_SYMBOLS[idx]);
+      }
+    });
 
+    const decadalMutagenStars = dec?.heavenlyStem
+      ? STEM_SIHUA[dec.heavenlyStem] || dec.mutagen || []
+      : dec?.mutagen || [];
     const decadalMutagenMap = new Map(); // starName -> "祿"|"權"|"科"|"忌"
-    if (dec?.mutagen && Array.isArray(dec.mutagen)) {
-      dec.mutagen.forEach((starName, idx) => {
-        if (starName && MUTAGEN_SYMBOLS[idx]) {
-          decadalMutagenMap.set(starName, MUTAGEN_SYMBOLS[idx]);
-        }
-      });
-    }
+    decadalMutagenStars.forEach((starName, idx) => {
+      if (starName && MUTAGEN_SYMBOLS[idx]) {
+        decadalMutagenMap.set(starName, MUTAGEN_SYMBOLS[idx]);
+      }
+    });
 
     // Center 2x2 Panel
     const center = document.createElement("div");
@@ -585,28 +613,44 @@ export function initZiwei(showToast) {
 
     const legend = document.createElement("div");
     legend.className = "zw-sihua-legend";
-    if (currentScope === "yearly" && yr?.mutagen) {
-      legend.innerHTML =
-        `<span>${yr.heavenlyStem}干流年四化：</span>` +
-        `<span class="zw-mutagen-box zw-mutagen-box--flow mutagen--lu">祿</span>${yr.mutagen[0] || ""} ` +
-        `<span class="zw-mutagen-box zw-mutagen-box--flow mutagen--quan">權</span>${yr.mutagen[1] || ""} ` +
-        `<span class="zw-mutagen-box zw-mutagen-box--flow mutagen--ke">科</span>${yr.mutagen[2] || ""} ` +
-        `<span class="zw-mutagen-box zw-mutagen-box--flow mutagen--ji">忌</span>${yr.mutagen[3] || ""}`;
-    } else if (currentScope === "decadal" && dec?.mutagen?.length === 4) {
-      legend.innerHTML =
-        `<span>${dec.heavenlyStem}干大限四化：</span>` +
-        `<span class="zw-mutagen-box zw-mutagen-box--decadal mutagen--lu">祿</span>${dec.mutagen[0] || ""} ` +
-        `<span class="zw-mutagen-box zw-mutagen-box--decadal mutagen--quan">權</span>${dec.mutagen[1] || ""} ` +
-        `<span class="zw-mutagen-box zw-mutagen-box--decadal mutagen--ke">科</span>${dec.mutagen[2] || ""} ` +
-        `<span class="zw-mutagen-box zw-mutagen-box--decadal mutagen--ji">忌</span>${dec.mutagen[3] || ""}`;
-    } else {
-      legend.innerHTML =
-        '<span>四化圖示：</span>' +
-        '<span class="zw-mutagen-box mutagen--lu">祿</span>' +
-        '<span class="zw-mutagen-box mutagen--quan">權</span>' +
-        '<span class="zw-mutagen-box mutagen--ke">科</span>' +
-        '<span class="zw-mutagen-box mutagen--ji">忌</span>';
+    const natalStem = (chart.chineseDate || "").trim().charAt(0);
+    const natalSihua = STEM_SIHUA[natalStem] || [];
+
+    const legendRows = [];
+    legendRows.push(
+      `<div class="zw-sihua-row">` +
+        `<span class="zw-sihua-layer-tag is-natal">生年(${natalStem})</span>` +
+        `<span class="zw-mutagen-box zw-mutagen-box--natal mutagen--lu">祿</span>${natalSihua[0] || ""} ` +
+        `<span class="zw-mutagen-box zw-mutagen-box--natal mutagen--quan">權</span>${natalSihua[1] || ""} ` +
+        `<span class="zw-mutagen-box zw-mutagen-box--natal mutagen--ke">科</span>${natalSihua[2] || ""} ` +
+        `<span class="zw-mutagen-box zw-mutagen-box--natal mutagen--ji">忌</span>${natalSihua[3] || ""}` +
+      `</div>`
+    );
+
+    if ((currentScope === "decadal" || currentScope === "yearly") && dec && decadalMutagenStars.length === 4) {
+      legendRows.push(
+        `<div class="zw-sihua-row">` +
+          `<span class="zw-sihua-layer-tag is-decadal">大限(${dec.heavenlyStem})</span>` +
+          `<span class="zw-mutagen-pill zw-mutagen-pill--decadal mutagen--lu">限祿</span>${decadalMutagenStars[0] || ""} ` +
+          `<span class="zw-mutagen-pill zw-mutagen-pill--decadal mutagen--quan">限權</span>${decadalMutagenStars[1] || ""} ` +
+          `<span class="zw-mutagen-pill zw-mutagen-pill--decadal mutagen--ke">限科</span>${decadalMutagenStars[2] || ""} ` +
+          `<span class="zw-mutagen-pill zw-mutagen-pill--decadal mutagen--ji">限忌</span>${decadalMutagenStars[3] || ""}` +
+        `</div>`
+      );
     }
+
+    if (currentScope === "yearly" && yr && yearlyMutagenStars.length === 4) {
+      legendRows.push(
+        `<div class="zw-sihua-row">` +
+          `<span class="zw-sihua-layer-tag is-yearly">流年(${yr.heavenlyStem})</span>` +
+          `<span class="zw-mutagen-pill zw-mutagen-pill--yearly mutagen--lu">流祿</span>${yearlyMutagenStars[0] || ""} ` +
+          `<span class="zw-mutagen-pill zw-mutagen-pill--yearly mutagen--quan">流權</span>${yearlyMutagenStars[1] || ""} ` +
+          `<span class="zw-mutagen-pill zw-mutagen-pill--yearly mutagen--ke">流科</span>${yearlyMutagenStars[2] || ""} ` +
+          `<span class="zw-mutagen-pill zw-mutagen-pill--yearly mutagen--ji">流忌</span>${yearlyMutagenStars[3] || ""}` +
+        `</div>`
+      );
+    }
+    legend.innerHTML = legendRows.join("");
 
     const focusBox = document.createElement("p");
     focusBox.className = "zw-center-focus";
@@ -643,13 +687,14 @@ export function initZiwei(showToast) {
       const starsRow = document.createElement("div");
       starsRow.className = "zw-stars-cols";
 
+      const showDecMutagen = currentScope === "decadal" || currentScope === "yearly";
       palace.majorStars.forEach((s) => {
-        const decMut = currentScope === "decadal" ? decadalMutagenMap.get(s.name) : null;
+        const decMut = showDecMutagen ? decadalMutagenMap.get(s.name) : null;
         const yrMut = currentScope === "yearly" ? yearlyMutagenMap.get(s.name) : null;
         starsRow.appendChild(createStarColumn(s, "major", { decadalMutagen: decMut, yearlyMutagen: yrMut }));
       });
       palace.minorStars.forEach((s) => {
-        const decMut = currentScope === "decadal" ? decadalMutagenMap.get(s.name) : null;
+        const decMut = showDecMutagen ? decadalMutagenMap.get(s.name) : null;
         const yrMut = currentScope === "yearly" ? yearlyMutagenMap.get(s.name) : null;
         starsRow.appendChild(createStarColumn(s, "minor", { decadalMutagen: decMut, yearlyMutagen: yrMut }));
       });

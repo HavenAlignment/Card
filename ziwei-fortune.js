@@ -12,7 +12,7 @@ const STEMS = ["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "�
 const BRANCHES = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
 
 // Ten Heavenly Stems -> [化祿, 化權, 化科, 化忌] (Zhongzhou / standard iztro table)
-const STEM_SIHUA = {
+export const STEM_SIHUA = {
   "甲": ["廉貞", "破軍", "武曲", "太陽"],
   "乙": ["天機", "天梁", "紫微", "太陰"],
   "丙": ["天同", "天機", "文昌", "廉貞"],

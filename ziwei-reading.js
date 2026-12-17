@@ -84,15 +84,15 @@ function createReadingBlock(title, badgeText) {
   return card;
 }
 
-export function renderZiweiReading(container, chart, meta, { scope = "origin", targetYear = new Date().getFullYear(), horoscope = null } = {}) {
+export function renderZiweiReading(container, chart, meta, { scope = "origin", targetYear = new Date().getFullYear(), horoscope = null, decadalData = null } = {}) {
   container.replaceChildren();
 
   const soulPalace = chart.palaces.find((p) => p.name === "命宮");
   const bodyPalace = chart.palaces.find((p) => p.isBodyPalace);
   const currentAge = getCurrentNominalAge(chart, targetYear);
 
-  // 1. 本命核心氣質（本命或大限盤皆顯示）
-  if (soulPalace && scope !== "yearly") {
+  // 1. 本命核心氣質（本命盤顯示）
+  if (soulPalace && scope === "origin") {
     const { stars, borrowedFrom } = getEffectiveMajorStars(chart, soulPalace);
     const starNames = stars.map((s) => s.name).join("、") || "空宮";
     const card = createReadingBlock(
@@ -152,31 +152,66 @@ export function renderZiweiReading(container, chart, meta, { scope = "origin", t
     container.appendChild(card);
   }
 
-  // 2. 當前十年大限（若在 decadal 或 origin 模式下顯示）
-  if (currentAge !== null) {
-    const activeDecadal = chart.palaces.find(
-      (p) => p.decadal?.range && currentAge >= p.decadal.range[0] && currentAge <= p.decadal.range[1]
+  // 2. 十年大限解析（本命盤顯示當前大限，大限盤顯示使用者所選大限與大限四化）
+  const activeDecadalPalace =
+    scope === "decadal" && decadalData?.palace
+      ? decadalData.palace
+      : currentAge !== null
+        ? chart.palaces.find((p) => p.decadal?.range && currentAge >= p.decadal.range[0] && currentAge <= p.decadal.range[1])
+        : null;
+
+  if (activeDecadalPalace && scope !== "yearly") {
+    const [dStart, dEnd] = activeDecadalPalace.decadal?.range || decadalData?.range || [0, 0];
+    const yrSpanText =
+      scope === "decadal" && decadalData?.startYear && decadalData?.endYear
+        ? `（${decadalData.startYear}~${decadalData.endYear}年）`
+        : "";
+    const decCard = createReadingBlock(
+      scope === "decadal"
+        ? `十年大限深度解析 · ${dStart}~${dEnd} 歲${yrSpanText}`
+        : "當前十年大限重心",
+      scope === "decadal"
+        ? `${activeDecadalPalace.heavenlyStem}${activeDecadalPalace.earthlyBranch} · 大限命宮落「${activeDecadalPalace.name}」`
+        : `虛歲 ${currentAge} 歲 · ${dStart}~${dEnd} 歲大限`
     );
-    if (activeDecadal) {
-      const decCard = createReadingBlock(
-        scope === "decadal" ? "當前十年大限深入解析" : "當前十年大限重心",
-        `虛歲 ${currentAge} 歲 · ${activeDecadal.decadal.range[0]}~${activeDecadal.decadal.range[1]} 歲大限`
-      );
-      const { stars } = getEffectiveMajorStars(chart, activeDecadal);
-      const starText = stars.map((s) => s.name).join("、") || "空宮";
-      const p = document.createElement("p");
-      p.textContent = `目前正行經本命「${activeDecadal.name}」（${activeDecadal.heavenlyStem}${activeDecadal.earthlyBranch}，主星：${starText}），這十年的生命舞台與重要功課主要圍繞在「${getPalaceTheme(activeDecadal.name)}」。`;
-      decCard.appendChild(p);
+    const { stars } = getEffectiveMajorStars(chart, activeDecadalPalace);
+    const starText = stars.map((s) => s.name).join("、") || "空宮";
+    const p = document.createElement("p");
+    p.textContent = `${scope === "decadal" ? "此大限" : "目前"}行經本命「${activeDecadalPalace.name}」（${activeDecadalPalace.heavenlyStem}${activeDecadalPalace.earthlyBranch}，主星：${starText}），這十年的生命舞台與重要功課主要圍繞在「${getPalaceTheme(activeDecadalPalace.name)}」。`;
+    decCard.appendChild(p);
 
-      if (scope === "decadal") {
-        const pSub = document.createElement("p");
-        pSub.className = "zw-reading-sub";
-        pSub.textContent = `在大限盤中，此宮位成為大限的「大限命宮」，以此為基準重新定出十年的人生舞台、財富、事業與人際走向。`;
-        decCard.appendChild(pSub);
-      }
+    if (scope === "decadal" && Array.isArray(decadalData?.mutagen) && decadalData.mutagen.length === 4) {
+      const pSihuaTitle = document.createElement("p");
+      pSihuaTitle.style.fontWeight = "600";
+      pSihuaTitle.style.marginTop = "12px";
+      pSihuaTitle.textContent = `【${decadalData.heavenlyStem}干大限四化動能】`;
+      decCard.appendChild(pSihuaTitle);
 
-      container.appendChild(decCard);
+      const ul = document.createElement("ul");
+      ul.className = "zw-sihua-list";
+      const descriptions = [
+        "這十年最容易感到豐盛、順緣與資源累積之處",
+        "這十年最有企圖心、必須主動掌控與突破的關鍵舞台",
+        "這十年貴人運、專業口碑與逢凶化吉的能量所在",
+        "這十年最在意、容易反覆磨合與需要深度修煉的課題"
+      ];
+
+      MUTAGEN_SYMBOLS.forEach((sym, idx) => {
+        const star = decadalData.mutagen[idx];
+        const hitIdx = chart.palaces.findIndex(
+          (pl) => pl.majorStars.some((s) => s.name === star) || pl.minorStars.some((s) => s.name === star)
+        );
+        const hitPalace = hitIdx !== -1 ? chart.palaces[hitIdx] : null;
+        const decRole = hitIdx !== -1 && decadalData.palaceNames?.[hitIdx] ? `限${decadalData.palaceNames[hitIdx]}` : "";
+        const loc = hitPalace ? `（落本命「${hitPalace.name}」${decRole ? `／大限「${decRole}」` : ""}）` : "";
+        const li = document.createElement("li");
+        li.textContent = `大限化${sym}【${star}】${loc}：${descriptions[idx]}。`;
+        ul.appendChild(li);
+      });
+      decCard.appendChild(ul);
     }
+
+    container.appendChild(decCard);
   }
 
   // 3. 流年專題解析（若在 yearly 模式或有 horoscope 物件）
@@ -265,21 +300,44 @@ export function renderZiweiReading(container, chart, meta, { scope = "origin", t
   domainGrid.className = "zw-domain-grid";
 
   const domains = [
-    { palaceName: "官祿宮", label: scope === "yearly" ? "流年工作與事業" : "事業與工作", field: "career" },
-    { palaceName: "財帛宮", label: scope === "yearly" ? "流年財務與收穫" : "財富與資源", field: "wealth" },
-    { palaceName: "夫妻宮", label: scope === "yearly" ? "流年感情與合作" : "感情與合作", field: "love" },
-    { palaceName: "福德宮", label: scope === "yearly" ? "流年心境與能量" : "心境與精神", field: "fortune" }
+    {
+      palaceName: "官祿宮",
+      label: scope === "yearly" ? "流年工作與事業" : scope === "decadal" ? "大限工作與事業" : "事業與工作",
+      field: "career"
+    },
+    {
+      palaceName: "財帛宮",
+      label: scope === "yearly" ? "流年財務與收穫" : scope === "decadal" ? "大限財務與資源" : "財富與資源",
+      field: "wealth"
+    },
+    {
+      palaceName: "夫妻宮",
+      label: scope === "yearly" ? "流年感情與合作" : scope === "decadal" ? "大限感情與合作" : "感情與合作",
+      field: "love"
+    },
+    {
+      palaceName: "福德宮",
+      label: scope === "yearly" ? "流年心境與能量" : scope === "decadal" ? "大限心境與精神" : "心境與精神",
+      field: "fortune"
+    }
   ];
 
   domains.forEach(({ palaceName, label, field }) => {
     let palace = null;
+    const shortTarget = palaceName.replace(/宮$/, "");
     if (scope === "yearly" && Array.isArray(horoscope?.yearly?.palaceNames)) {
-      const shortTarget = palaceName.replace(/宮$/, "");
       const yrIdx = horoscope.yearly.palaceNames.findIndex(
         (n) => n === palaceName || n === shortTarget || `${n}宮` === palaceName
       );
       if (yrIdx !== -1 && chart.palaces[yrIdx]) {
         palace = chart.palaces[yrIdx];
+      }
+    } else if (scope === "decadal" && Array.isArray(decadalData?.palaceNames)) {
+      const decIdx = decadalData.palaceNames.findIndex(
+        (n) => n === palaceName || n === shortTarget || `${n}宮` === palaceName
+      );
+      if (decIdx !== -1 && chart.palaces[decIdx]) {
+        palace = chart.palaces[decIdx];
       }
     }
     if (!palace) {
@@ -290,8 +348,10 @@ export function renderZiweiReading(container, chart, meta, { scope = "origin", t
     const starLabel = stars.map((s) => s.name).join("、") || "空宮";
     const badgeLabel =
       scope === "yearly"
-        ? `流年${palaceName.replace(/宮$/, "")}（落本命${palace.name}） · ${starLabel}`
-        : `${palace.name} · ${starLabel}`;
+        ? `流年${shortTarget}（落本命${palace.name}） · ${starLabel}`
+        : scope === "decadal"
+          ? `大限${shortTarget}（落本命${palace.name}） · ${starLabel}`
+          : `${palace.name} · ${starLabel}`;
     const card = createReadingBlock(label, badgeLabel);
 
     if (borrowedFrom) {
@@ -327,7 +387,7 @@ export function renderZiweiReading(container, chart, meta, { scope = "origin", t
   container.appendChild(domainGrid);
 }
 
-export function buildZiweiAiPrompt(chart, meta, { scope = "origin", targetYear = new Date().getFullYear(), horoscope = null, fortuneData = null } = {}) {
+export function buildZiweiAiPrompt(chart, meta, { scope = "origin", targetYear = new Date().getFullYear(), horoscope = null, decadalData = null, fortuneData = null } = {}) {
   const age = getCurrentNominalAge(chart, targetYear);
   const activeDecadal = age !== null
     ? chart.palaces.find((p) => p.decadal?.range && age >= p.decadal.range[0] && age <= p.decadal.range[1])
@@ -346,10 +406,12 @@ export function buildZiweiAiPrompt(chart, meta, { scope = "origin", targetYear =
     `- 農曆：${chart.lunarDate}`,
     `- 四柱八字：${chart.chineseDate}`,
     `- 命主：${chart.soul}｜身主：${chart.body}`,
-    `- 當前剖析視角：${scope === "yearly" ? `【流年盤】聚焦 ${targetYear}（${yr?.heavenlyStem || ""}${yr?.earthlyBranch || ""}年）` : scope === "decadal" ? "【大限盤】十年大限焦點" : "【本命盤】全盤性格與格局"}`,
-    age !== null && activeDecadal
-      ? `- 虛歲歲數：約 ${age} 歲（正行經 ${activeDecadal.decadal.range[0]}~${activeDecadal.decadal.range[1]} 歲大限，大命在本命「${activeDecadal.name}」）`
-      : "",
+    `- 當前剖析視角：${scope === "yearly" ? `【流年盤】聚焦 ${targetYear}（${yr?.heavenlyStem || ""}${yr?.earthlyBranch || ""}年）` : scope === "decadal" && decadalData ? `【大限盤】聚焦 ${decadalData.range[0]}~${decadalData.range[1]} 歲大限（${decadalData.heavenlyStem}${decadalData.earthlyBranch} · ${decadalData.palace.name}）` : "【本命盤】全盤性格與格局"}`,
+    decadalData
+      ? `- 所選大限資訊：${decadalData.range[0]}~${decadalData.range[1]} 歲${decadalData.startYear ? `（${decadalData.startYear}~${decadalData.endYear}年）` : ""}，大命落本命「${decadalData.palace.name}」（${decadalData.heavenlyStem}${decadalData.earthlyBranch}），大限四化：${decadalData.mutagen?.[0]}化祿、${decadalData.mutagen?.[1]}化權、${decadalData.mutagen?.[2]}化科、${decadalData.mutagen?.[3]}化忌`
+      : age !== null && activeDecadal
+        ? `- 虛歲歲數：約 ${age} 歲（正行經 ${activeDecadal.decadal.range[0]}~${activeDecadal.decadal.range[1]} 歲大限，大命在本命「${activeDecadal.name}」）`
+        : "",
     yr
       ? `- ${targetYear} 流年干支：${yr.heavenlyStem}${yr.earthlyBranch}年，流年命宮在【${yr.earthlyBranch}宮】，流年四化：${yr.mutagen?.[0]}化祿、${yr.mutagen?.[1]}化權、${yr.mutagen?.[2]}化科、${yr.mutagen?.[3]}化忌`
       : "",
@@ -386,7 +448,9 @@ export function buildZiweiAiPrompt(chart, meta, { scope = "origin", targetYear =
     "【我希望你幫我分析的方向】",
     scope === "yearly"
       ? `1. ${targetYear}（${yr?.heavenlyStem || ""}${yr?.earthlyBranch || ""}年）流年命盤的整體吉凶趨勢與核心課題。\n2. 流年四化（祿權科忌）與本命星曜疊加引動的吉凶機會。\n3. 今年在工作事業、財務收入、感情人際與健康方面的具體行動指南與避坑提醒。\n4. 未來 12 個月最值得把握的關鍵轉機。`
-      : "1. 命宮三方四正的整體格局、核心天賦與盲點。\n2. 生年四化（祿權科忌）的因果連動，資源與考驗分別在哪裡。\n3. 事業（官祿）與財運（財帛）的適合發展模式。\n4. 感情與人際相處（夫妻／交友）的互動提醒。\n5. 結合我目前的大限階段，未來 1～3 年最值得把握的行動建議。",
+      : scope === "decadal" && decadalData
+        ? `1. ${decadalData.range[0]}~${decadalData.range[1]} 歲大限（${decadalData.heavenlyStem}${decadalData.earthlyBranch} · ${decadalData.palace.name}）的整體十年格局與階段轉折。\n2. 大限四化（${decadalData.heavenlyStem}干：${decadalData.mutagen?.[0]}祿、${decadalData.mutagen?.[1]}權、${decadalData.mutagen?.[2]}科、${decadalData.mutagen?.[3]}忌）與本命星曜疊加引動的資源與考驗。\n3. 這十年的大限事業（限官）、大限財運（限財）與大限感情（限夫）重點建議。\n4. 在這十年間最值得投入的方向與避坑提醒。`
+        : "1. 命宮三方四正的整體格局、核心天賦與盲點。\n2. 生年四化（祿權科忌）的因果連動，資源與考驗分別在哪裡。\n3. 事業（官祿）與財運（財帛）的適合發展模式。\n4. 感情與人際相處（夫妻／交友）的互動提醒。\n5. 結合我目前的大限階段，未來 1～3 年最值得把握的行動建議。",
     "",
     "（補充：我目前最想問的具體問題是：【可在這裡自行填寫想問的事情】）"
   );

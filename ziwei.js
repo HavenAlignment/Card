@@ -5,6 +5,11 @@ import {
   getCurrentNominalAge,
   renderZiweiReading
 } from "./ziwei-reading.js";
+import {
+  computeLifeFortune,
+  getYearGanZhi,
+  renderLifeFortuneChart
+} from "./ziwei-fortune.js";
 
 const BRANCH_ORDER = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
 
@@ -94,7 +99,10 @@ export function initZiwei(showToast) {
   const yearPickerWrap = document.getElementById("zwYearPickerWrap");
   const yearSelect = document.getElementById("zwYearSelect");
   const decadalBtnLabel = document.getElementById("zwDecadalBtnLabel");
-  const yearlyBtnLabel = document.getElementById("zwYearlyBtnLabel");
+  const fortuneChartEl = document.getElementById("zwFortuneChart");
+  const fortuneSectionEl = document.getElementById("zwFortuneSection");
+  const zoomPills = chartStage.querySelectorAll(".zw-zoom-pill");
+  const downloadFortuneBtn = document.getElementById("zwDownloadFortuneBtn");
 
   const genderBtns = form.querySelectorAll("[data-zw-gender]");
   const calendarBtns = form.querySelectorAll("[data-zw-calendar]");
@@ -104,6 +112,8 @@ export function initZiwei(showToast) {
   let currentScope = "origin"; // "origin" | "decadal" | "yearly"
   let currentTargetYear = new Date().getFullYear();
   let currentHoroscope = null;
+  let currentFortune = null;
+  let fortuneZoomMode = "fit"; // "fit" | "expanded"
 
   // Populate Month & Day selects
   for (let m = 1; m <= 12; m++) {
@@ -147,42 +157,76 @@ export function initZiwei(showToast) {
     });
   });
 
-  // Populate year select (+/- 5 years around current year)
-  function populateYearSelect(centerYear) {
+  // Populate year select across lifespan (always including 2026 & 2027)
+  function populateYearSelect(startYear, endYear, selectedYear) {
+    const minY = Math.min(startYear, 2020);
+    const maxY = Math.max(endYear, 2035);
+    const birthYear = currentFortune?.birthYear;
     yearSelect.replaceChildren();
-    for (let y = centerYear - 5; y <= centerYear + 5; y++) {
+    for (let y = minY; y <= maxY; y++) {
       const opt = document.createElement("option");
       opt.value = String(y);
-      opt.textContent = `${y} 年`;
-      if (y === centerYear) opt.selected = true;
+      const gz = getYearGanZhi(y).label;
+      const ageTxt = Number.isInteger(birthYear) && y >= birthYear ? ` · ${y - birthYear + 1}歲` : "";
+      opt.textContent = `${y} 年（${gz}${ageTxt}）`;
+      if (y === selectedYear) opt.selected = true;
       yearSelect.appendChild(opt);
     }
   }
-  populateYearSelect(currentTargetYear);
+  populateYearSelect(currentTargetYear - 5, currentTargetYear + 5, currentTargetYear);
 
   yearSelect.addEventListener("change", () => {
     currentTargetYear = Number.parseInt(yearSelect.value, 10);
-    if (currentChart && currentMeta) {
-      updateHoroscope();
-      renderAll();
-    }
+    setScope("yearly", currentTargetYear);
   });
 
   scopePills.forEach((pill) => {
     pill.addEventListener("click", () => {
       const scope = pill.dataset.zwScope;
-      setScope(scope);
+      const presetYear = pill.dataset.zwPresetYear
+        ? Number.parseInt(pill.dataset.zwPresetYear, 10)
+        : null;
+      setScope(scope, presetYear);
     });
   });
 
-  function setScope(scope) {
-    currentScope = scope;
+  zoomPills.forEach((pill) => {
+    pill.addEventListener("click", () => {
+      fortuneZoomMode = pill.dataset.zwZoom || "fit";
+      zoomPills.forEach((p) => {
+        const active = p === pill;
+        p.classList.toggle("is-active", active);
+        p.setAttribute("aria-pressed", String(active));
+      });
+      renderFortuneSection();
+    });
+  });
+
+  function syncScopePillState() {
     scopePills.forEach((p) => {
-      const active = p.dataset.zwScope === scope;
+      const pScope = p.dataset.zwScope;
+      const pPreset = p.dataset.zwPresetYear ? Number.parseInt(p.dataset.zwPresetYear, 10) : null;
+      let active = false;
+      if (currentScope === "yearly") {
+        active = pScope === "yearly" && pPreset === currentTargetYear;
+      } else {
+        active = pScope === currentScope;
+      }
       p.classList.toggle("is-active", active);
       p.setAttribute("aria-pressed", String(active));
     });
-    yearPickerWrap.hidden = scope !== "yearly";
+    yearPickerWrap.hidden = currentScope !== "yearly";
+    if (yearSelect.querySelector(`option[value="${currentTargetYear}"]`)) {
+      yearSelect.value = String(currentTargetYear);
+    }
+  }
+
+  function setScope(scope, presetYear = null) {
+    currentScope = scope;
+    if (Number.isInteger(presetYear)) {
+      currentTargetYear = presetYear;
+    }
+    syncScopePillState();
     if (currentChart && currentMeta) {
       updateHoroscope();
       renderAll();
@@ -594,6 +638,18 @@ export function initZiwei(showToast) {
     }
   }
 
+  function renderFortuneSection() {
+    if (!fortuneChartEl || !currentFortune) return;
+    renderLifeFortuneChart(fortuneChartEl, currentFortune, {
+      selectedYear: currentTargetYear,
+      zoomMode: fortuneZoomMode,
+      onSelectYear: (yr) => {
+        setScope("yearly", yr);
+        showToast?.(`已切換至 ${yr}（${getYearGanZhi(yr).label}年）流年盤`);
+      }
+    });
+  }
+
   function renderAll() {
     if (!currentChart || !currentMeta) return;
 
@@ -609,14 +665,9 @@ export function initZiwei(showToast) {
       decadalBtnLabel.textContent = "大限盤";
     }
 
-    const yr = currentHoroscope?.yearly;
-    if (yr) {
-      yearlyBtnLabel.textContent = `流年盤 (${currentTargetYear} ${yr.heavenlyStem}${yr.earthlyBranch})`;
-    } else {
-      yearlyBtnLabel.textContent = `流年盤 (${currentTargetYear})`;
-    }
-
+    syncScopePillState();
     renderChart(currentChart, currentMeta);
+    renderFortuneSection();
     renderZiweiReading(readingContentEl, currentChart, currentMeta, {
       scope: currentScope,
       targetYear: currentTargetYear,
@@ -652,6 +703,10 @@ export function initZiwei(showToast) {
 
       currentChart = chart;
       currentMeta = { nickname, gender, calendar };
+      currentFortune = computeLifeFortune(chart);
+      if (currentFortune) {
+        populateYearSelect(currentFortune.firstYear, currentFortune.lastYear, currentTargetYear);
+      }
       updateHoroscope();
       renderAll();
 
@@ -663,6 +718,36 @@ export function initZiwei(showToast) {
       errorEl.textContent = `排盤失敗：請確認輸入的${calendar === "lunar" ? "農曆" : "國曆"}日期是否有效（例如該月是否有 ${day} 日或閏月設定）。`;
       errorEl.hidden = false;
       console.error("Ziwei chart error:", err);
+    }
+  });
+
+  downloadFortuneBtn?.addEventListener("click", async () => {
+    if (!currentFortune || !currentMeta || !fortuneSectionEl) return;
+    downloadFortuneBtn.disabled = true;
+    const origText = downloadFortuneBtn.textContent;
+    downloadFortuneBtn.textContent = "產生圖檔中…";
+
+    try {
+      const { default: html2canvas } = await import(
+        "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/+esm"
+      );
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      const canvas = await html2canvas(fortuneSectionEl, {
+        backgroundColor: isDark ? "#18201b" : "#fffdf8",
+        scale: 2,
+        useCORS: true
+      });
+      const link = document.createElement("a");
+      link.download = `${currentMeta.nickname}-紫微一生運勢曲線.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+      showToast?.("已下載一生運勢起伏圖");
+    } catch (err) {
+      console.error("Fortune PNG export failed:", err);
+      showToast?.("運勢圖產生失敗，請稍後再試");
+    } finally {
+      downloadFortuneBtn.disabled = false;
+      downloadFortuneBtn.textContent = origText;
     }
   });
 
@@ -701,7 +786,8 @@ export function initZiwei(showToast) {
     const promptText = buildZiweiAiPrompt(currentChart, currentMeta, {
       scope: currentScope,
       targetYear: currentTargetYear,
-      horoscope: currentHoroscope
+      horoscope: currentHoroscope,
+      fortuneData: currentFortune
     });
     try {
       await navigator.clipboard.writeText(promptText);

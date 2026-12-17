@@ -250,13 +250,16 @@
                 <button class="zw-scope-pill" type="button" data-zw-scope="decadal" aria-pressed="false">
                   <span id="zwDecadalBtnLabel">大限盤</span>
                 </button>
-                <button class="zw-scope-pill" type="button" data-zw-scope="yearly" aria-pressed="false">
-                  <span id="zwYearlyBtnLabel">流年盤</span>
+                <button class="zw-scope-pill" type="button" data-zw-scope="yearly" data-zw-preset-year="2026" aria-pressed="false">
+                  <span id="zwYearly2026Label">2026 丙午流年</span>
+                </button>
+                <button class="zw-scope-pill" type="button" data-zw-scope="yearly" data-zw-preset-year="2027" aria-pressed="false">
+                  <span id="zwYearly2027Label">2027 丁未流年</span>
                 </button>
               </div>
 
               <div id="zwYearPickerWrap" class="zw-year-picker" hidden>
-                <label for="zwYearSelect">切換年份：</label>
+                <label for="zwYearSelect">自選流年：</label>
                 <select id="zwYearSelect" aria-label="選擇流年年份"></select>
               </div>
             </div>
@@ -265,6 +268,23 @@
             <div class="zw-astrolabe-scroll">
               <div id="zwAstrolabe" class="zw-astrolabe" aria-label="紫微斗數十二宮命盤"></div>
             </div>
+
+            <section id="zwFortuneSection" class="zw-fortune-section" aria-label="一生大運運勢起伏圖">
+              <div class="zw-fortune-header">
+                <div>
+                  <h3>一生運勢起伏曲線（依大運排盤）</h3>
+                  <p class="zw-reading-intro">以西元年為橫軸（刻度單位：1 年）、大運星曜吉凶與四化為縱軸，直觀呈現一生高低節奏；點擊任意年份即可切換流年盤。</p>
+                </div>
+                <div class="zw-fortune-controls">
+                  <div class="zw-zoom-pills" role="group" aria-label="時間軸檢視密度">
+                    <button class="zw-zoom-pill is-active" type="button" data-zw-zoom="fit" aria-pressed="true">全覽一生</button>
+                    <button class="zw-zoom-pill" type="button" data-zw-zoom="expanded" aria-pressed="false">逐年展開</button>
+                  </div>
+                  <button id="zwDownloadFortuneBtn" class="btn-secondary" type="button">下載運勢圖</button>
+                </div>
+              </div>
+              <div id="zwFortuneChart" class="zw-fortune-chart"></div>
+            </section>
 
             <div id="zwReadingSection" class="zw-reading-section">
               <div class="zw-reading-header">

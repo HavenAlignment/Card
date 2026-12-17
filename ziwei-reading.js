@@ -272,11 +272,27 @@ export function renderZiweiReading(container, chart, meta, { scope = "origin", t
   ];
 
   domains.forEach(({ palaceName, label, field }) => {
-    const palace = findPalace(chart, palaceName);
+    let palace = null;
+    if (scope === "yearly" && Array.isArray(horoscope?.yearly?.palaceNames)) {
+      const shortTarget = palaceName.replace(/宮$/, "");
+      const yrIdx = horoscope.yearly.palaceNames.findIndex(
+        (n) => n === palaceName || n === shortTarget || `${n}宮` === palaceName
+      );
+      if (yrIdx !== -1 && chart.palaces[yrIdx]) {
+        palace = chart.palaces[yrIdx];
+      }
+    }
+    if (!palace) {
+      palace = findPalace(chart, palaceName);
+    }
     if (!palace) return;
     const { stars, borrowedFrom } = getEffectiveMajorStars(chart, palace);
     const starLabel = stars.map((s) => s.name).join("、") || "空宮";
-    const card = createReadingBlock(label, `${palace.name} · ${starLabel}`);
+    const badgeLabel =
+      scope === "yearly"
+        ? `流年${palaceName.replace(/宮$/, "")}（落本命${palace.name}） · ${starLabel}`
+        : `${palace.name} · ${starLabel}`;
+    const card = createReadingBlock(label, badgeLabel);
 
     if (borrowedFrom) {
       const note = document.createElement("p");
@@ -311,7 +327,7 @@ export function renderZiweiReading(container, chart, meta, { scope = "origin", t
   container.appendChild(domainGrid);
 }
 
-export function buildZiweiAiPrompt(chart, meta, { scope = "origin", targetYear = new Date().getFullYear(), horoscope = null } = {}) {
+export function buildZiweiAiPrompt(chart, meta, { scope = "origin", targetYear = new Date().getFullYear(), horoscope = null, fortuneData = null } = {}) {
   const age = getCurrentNominalAge(chart, targetYear);
   const activeDecadal = age !== null
     ? chart.palaces.find((p) => p.decadal?.range && age >= p.decadal.range[0] && age <= p.decadal.range[1])
@@ -336,6 +352,9 @@ export function buildZiweiAiPrompt(chart, meta, { scope = "origin", targetYear =
       : "",
     yr
       ? `- ${targetYear} 流年干支：${yr.heavenlyStem}${yr.earthlyBranch}年，流年命宮在【${yr.earthlyBranch}宮】，流年四化：${yr.mutagen?.[0]}化祿、${yr.mutagen?.[1]}化權、${yr.mutagen?.[2]}化科、${yr.mutagen?.[3]}化忌`
+      : "",
+    fortuneData?.peakDecadal
+      ? `- 一生大運起伏參考：黃金高峰大運 ${fortuneData.peakDecadal.startYear}~${fortuneData.peakDecadal.endYear}年（${fortuneData.peakDecadal.palace.name}，${fortuneData.peakDecadal.score}分）；關鍵修煉大運 ${fortuneData.challengeDecadal.startYear}~${fortuneData.challengeDecadal.endYear}年（${fortuneData.challengeDecadal.palace.name}，${fortuneData.challengeDecadal.score}分）`
       : "",
     "",
     "【十二宮完整星曜配置（本命）】"

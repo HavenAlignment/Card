@@ -1347,10 +1347,11 @@ button:focus-visible {
 
 .zw-scope-pills {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 4px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 20px;
   background: var(--bg-subtle);
 }
 
@@ -2316,4 +2317,378 @@ button:focus-visible {
   border-radius: 0 8px 8px 0;
   color: var(--text-heading) !important;
   font-weight: 500;
+}
+
+/* =========================================================
+   ZI WEI LIFE FORTUNE CURVE (一生大運運勢起伏圖)
+   ========================================================= */
+
+.zw-fortune-section {
+  margin-top: 28px;
+  padding: 24px 26px;
+  border: 1px solid var(--gold-soft);
+  border-radius: 22px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
+}
+
+.zw-fortune-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.zw-fortune-header h3 {
+  margin: 0 0 4px;
+  color: var(--text-heading);
+  font-family: var(--font-serif);
+  font-size: 1.32rem;
+  font-weight: 600;
+}
+
+.zw-fortune-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.zw-zoom-pills {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-subtle);
+}
+
+.zw-zoom-pill {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.zw-zoom-pill.is-active {
+  background: var(--sage-strong);
+  color: #fffdf8;
+}
+
+[data-theme="dark"] .zw-zoom-pill.is-active {
+  color: #121814;
+}
+
+/* Top Stat Highlights */
+.zw-fortune-highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.zw-fortune-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-subtle);
+}
+
+.zw-fortune-stat.is-peak {
+  border-color: rgba(61, 139, 94, 0.35);
+}
+
+.zw-fortune-stat.is-caution {
+  border-color: rgba(201, 122, 64, 0.35);
+}
+
+.zw-fortune-stat.is-now {
+  border-color: var(--gold-soft);
+}
+
+.zw-stat-kicker {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.zw-stat-main {
+  color: var(--text-heading);
+  font-family: var(--font-serif);
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.zw-stat-sub {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+/* Interactive Year Inspector Bar */
+.zw-fortune-inspector {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--gold);
+  border-radius: 10px;
+  background: var(--bg-subtle);
+}
+
+.zw-insp-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.zw-insp-year {
+  color: var(--text-heading);
+  font-family: var(--font-serif);
+  font-size: 0.96rem;
+  font-weight: 700;
+}
+
+.zw-insp-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.zw-insp-badge.tone--peak { background: var(--positive-bg); color: var(--positive-fg); }
+.zw-insp-badge.tone--good { background: var(--positive-bg); color: var(--positive-fg); }
+.zw-insp-badge.tone--steady { background: var(--gold-soft); color: var(--gold); }
+.zw-insp-badge.tone--caution { background: var(--caution-bg); color: var(--caution-fg); }
+.zw-insp-badge.tone--low { background: rgba(191, 86, 73, 0.16); color: #bf5649; }
+[data-theme="dark"] .zw-insp-badge.tone--low { color: #f09c8e; }
+
+.zw-insp-detail {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+/* Scrollable SVG Chart Area */
+.zw-fortune-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 6px;
+}
+
+.zw-fortune-svg {
+  display: block;
+  height: auto;
+}
+
+.zw-fortune-svg.is-fit {
+  width: 100%;
+  min-width: 680px;
+}
+
+.zw-fortune-svg.is-expanded {
+  min-width: 100%;
+}
+
+.zw-dec-band.is-even {
+  fill: rgba(111, 132, 112, 0.06);
+}
+
+.zw-dec-band.is-odd {
+  fill: rgba(169, 137, 79, 0.05);
+}
+
+[data-theme="dark"] .zw-dec-band.is-even {
+  fill: rgba(141, 166, 144, 0.07);
+}
+
+[data-theme="dark"] .zw-dec-band.is-odd {
+  fill: rgba(212, 182, 121, 0.05);
+}
+
+.zw-dec-band-label {
+  fill: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.zw-dec-sep {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+.zw-y-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.zw-y-grid.is-baseline {
+  stroke: var(--border-strong);
+  stroke-dasharray: 4 3;
+}
+
+.zw-axis-line {
+  stroke: var(--border-strong);
+  stroke-width: 1.2;
+}
+
+.zw-x-tick {
+  stroke: var(--muted);
+  stroke-opacity: 0.55;
+  stroke-width: 1;
+}
+
+.zw-x-tick.is-major {
+  stroke: var(--text-heading);
+  stroke-opacity: 0.8;
+  stroke-width: 1.3;
+}
+
+.zw-axis-label {
+  fill: var(--muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zw-axis-label.is-year-major {
+  fill: var(--text-heading);
+  font-weight: 700;
+}
+
+.zw-axis-title {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.zw-decadal-baseline-path {
+  fill: none;
+  stroke: var(--sage);
+  stroke-opacity: 0.5;
+  stroke-width: 1.3;
+  stroke-dasharray: 4 4;
+}
+
+.zw-fortune-curve {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.zw-marker-line {
+  stroke: var(--sage);
+  stroke-opacity: 0.65;
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+}
+
+.zw-marker-line.is-selected {
+  stroke: #d97706;
+  stroke-opacity: 0.9;
+  stroke-width: 1.6;
+}
+
+.zw-marker-dot {
+  fill: var(--sage-strong);
+  stroke: var(--bg);
+  stroke-width: 2;
+}
+
+.zw-marker-dot.is-selected {
+  fill: #d97706;
+  stroke: #fffdf8;
+  stroke-width: 2;
+}
+
+.zw-marker-label {
+  fill: var(--text-heading);
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.zw-marker-label.is-selected {
+  fill: #d97706;
+}
+
+.zw-hover-line {
+  stroke: var(--text-heading);
+  stroke-opacity: 0.45;
+  stroke-width: 1.2;
+  pointer-events: none;
+}
+
+.zw-hover-dot {
+  fill: var(--gold);
+  stroke: #fffdf8;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.zw-fortune-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.zw-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.zw-leg-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+.zw-leg-swatch.is-curve {
+  background: var(--gold);
+}
+
+.zw-leg-swatch.is-decadal {
+  background: transparent;
+  border-top: 2px dashed var(--sage);
+}
+
+.zw-leg-swatch.is-marker {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #d97706;
+}
+
+@media (max-width: 760px) {
+  .zw-fortune-section {
+    padding: 18px 16px;
+  }
+
+  .zw-fortune-highlights {
+    grid-template-columns: 1fr;
+  }
 }

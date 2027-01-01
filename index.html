@@ -149,12 +149,26 @@
             <p id="questionResult" class="question-result" aria-live="polite"></p>
             <div class="toolbar-actions">
               <button id="revealAllButton" class="btn-secondary" type="button">全部翻開</button>
-              <button id="copyTextButton" class="btn-secondary" type="button">複製解讀</button>
+              <button id="copyAiPromptButton" class="btn-primary zw-ai-btn" type="button">複製 AI 深度解牌指令</button>
+              <button id="copyTextButton" class="btn-secondary" type="button">複製摘要</button>
               <button id="copyLinkButton" class="btn-secondary" type="button">分享連結</button>
             </div>
           </div>
 
           <div id="results" class="results-stage"></div>
+
+          <aside id="lenormandAiBanner" class="lenormand-ai-banner" aria-label="AI 深度解牌引導" hidden>
+            <div class="lenormand-ai-copy">
+              <p class="lenormand-ai-kicker">✦ AI 深度整合解牌</p>
+              <h3>想讓這副牌更貼近你的真實處境嗎？</h3>
+              <p>一鍵複製已整理好「你的問題、牌陣結構、相鄰組合與溫潤解牌引導」的專屬指令，直接貼給 ChatGPT、Gemini 或 Claude，就能獲得緊扣你情境的細緻解析。</p>
+            </div>
+            <div class="lenormand-ai-actions">
+              <button id="copyAiPromptBottomButton" class="btn-primary zw-ai-btn" type="button">複製 AI 深度解牌指令</button>
+              <button id="toggleAiPreviewButton" class="btn-ghost" type="button" aria-expanded="false">預覽指令內容</button>
+            </div>
+            <pre id="lenormandAiPreview" class="lenormand-ai-preview" hidden></pre>
+          </aside>
         </section>
       </section>
 

@@ -712,7 +712,82 @@ button:focus-visible {
 .toolbar-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
+}
+
+.toolbar-actions .btn-primary {
+  min-height: 38px;
+  padding: 7px 16px;
+  font-size: 0.86rem;
+  letter-spacing: 0.04em;
+  box-shadow: 0 6px 16px rgba(83, 102, 85, 0.22);
+}
+
+/* Lenormand AI Deep Reading Banner */
+.lenormand-ai-banner {
+  margin-top: 24px;
+  padding: 22px 24px;
+  border: 1px solid var(--gold-soft);
+  border-radius: 20px;
+  background: var(--bg-card);
+  box-shadow: var(--shadow-card);
+  display: grid;
+  gap: 14px;
+}
+
+.lenormand-ai-banner[hidden] {
+  display: none;
+}
+
+.lenormand-ai-kicker {
+  margin: 0 0 4px;
+  color: var(--gold);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.lenormand-ai-copy h3 {
+  margin: 0 0 6px;
+  color: var(--text-heading);
+  font-family: var(--font-serif);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.lenormand-ai-copy p:last-child {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+
+.lenormand-ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.lenormand-ai-preview {
+  margin: 4px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.lenormand-ai-preview[hidden] {
+  display: none;
 }
 
 /* Spread Blocks */

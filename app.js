@@ -46,9 +46,14 @@ const cancelManualDrawBtn = document.getElementById("cancelManualDrawBtn");
 const resultToolbar = document.getElementById("resultToolbar");
 const questionResult = document.getElementById("questionResult");
 const revealAllButton = document.getElementById("revealAllButton");
+const copyAiPromptButton = document.getElementById("copyAiPromptButton");
 const copyTextButton = document.getElementById("copyTextButton");
 const copyLinkButton = document.getElementById("copyLinkButton");
 const resultsContainer = document.getElementById("results");
+const lenormandAiBanner = document.getElementById("lenormandAiBanner");
+const copyAiPromptBottomButton = document.getElementById("copyAiPromptBottomButton");
+const toggleAiPreviewButton = document.getElementById("toggleAiPreviewButton");
+const lenormandAiPreview = document.getElementById("lenormandAiPreview");
 
 const librarySearch = document.getElementById("librarySearch");
 const filterPills = document.querySelectorAll(".filter-pill");
@@ -474,6 +479,10 @@ function renderReading(reading, { startFlipped = false } = {}) {
   });
 
   resultToolbar.hidden = false;
+  lenormandAiBanner.hidden = false;
+  lenormandAiPreview.hidden = true;
+  toggleAiPreviewButton.setAttribute("aria-expanded", "false");
+  toggleAiPreviewButton.textContent = "預覽指令內容";
   clearButton.hidden = false;
   updateRevealAllButton();
 }
@@ -568,6 +577,7 @@ function startManualDraw() {
   manualTableStage.hidden = false;
   resultsContainer.replaceChildren();
   resultToolbar.hidden = true;
+  lenormandAiBanner.hidden = true;
   manualTableStage.scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
@@ -808,6 +818,10 @@ clearButton.addEventListener("click", () => {
   currentReading = null;
   resultsContainer.replaceChildren();
   resultToolbar.hidden = true;
+  lenormandAiBanner.hidden = true;
+  lenormandAiPreview.hidden = true;
+  toggleAiPreviewButton.setAttribute("aria-expanded", "false");
+  toggleAiPreviewButton.textContent = "預覽指令內容";
   clearButton.hidden = true;
   history.replaceState(null, "", window.location.pathname);
 });
@@ -819,6 +833,172 @@ revealAllButton.addEventListener("click", () => {
       slot.querySelector(".card-flipper")?.click();
     }, idx * 90);
   });
+});
+
+function buildLenormandAiPrompt(reading) {
+  const liveQuestion = questionInput.value.trim() || reading.question || "";
+  const modeNames = {
+    daily: "每日一牌（1 張今日能量指引）",
+    compare: `多選項比較（${reading.spreads.length} 個情境 × 各 3 張）`,
+    five: "單一問題五張直線牌陣（5-Card Line）",
+    nine: "九宮格 3×3 全景牌陣（9-Card Box）"
+  };
+
+  const formatCardBrief = (card) => {
+    const pol = POLARITY_META[card.polarity]?.label || "平衡";
+    return `NO.${formatCardNumber(card.number)} ${card.name}（${card.en}｜${pol}｜關鍵詞：${card.keywords.join("、")}）`;
+  };
+
+  const lines = [
+    "請你扮演一位溫潤、富有同理心、且精通「雷諾曼牌卡（Lenormand）牌組聯結與情境解牌」的療癒引導師，陪我一起深度解讀這副剛抽出的牌面。",
+    "",
+    "【解牌語氣與原則】",
+    "- 請緊扣我真實想問的事情與每個牌位脈絡來翻譯牌意，不要只條列單張牌的字典解釋，請重視雷諾曼「相鄰兩張牌互相修飾、前後連動」的句法解讀。",
+    "- 請以溫暖、清明、穩定且有建設性的口吻回應；不宿命論、不製造焦慮，幫助我看見當下盲點、內在感受，以及具體可落地的溫柔行動。",
+    "",
+    "【我的求問事項】",
+    liveQuestion
+      ? `- 問題：${liveQuestion}`
+      : "- 問題：（目前尚未填寫特定問題，請以近期整體狀態與自我探索為主；若需要，我也可以在下方補充我的近況）",
+    `- 使用牌陣：${modeNames[reading.mode] || reading.mode}`,
+    ""
+  ];
+
+  const positions = SPREAD_POSITIONS[reading.mode] || [];
+
+  if (reading.mode === "daily") {
+    const spread = reading.spreads[0];
+    const card = DECK.find((c) => c.number === spread.cardNumbers[0]);
+    lines.push(
+      `【抽出的牌面｜${spread.title}】`,
+      `- ${positions[0]?.name || "今日指引"}：${formatCardBrief(card)}`,
+      `  基本牌意：${card.meaning}。`,
+      "",
+      "【希望你協助我解讀的方向】",
+      "1. 結合我的問題（或今日狀態），這張牌想溫柔提醒我留意什麼核心能量？",
+      "2. 在工作、人際或情緒照顧上，今天有哪一個具體、容易做到的小行動？",
+      "3. 有什麼需要避免的慣性思維或盲點？",
+      "4. 最後請送我一句溫暖、能安頓心神的今日肯定語。"
+    );
+  } else if (reading.mode === "compare") {
+    lines.push("【各選項抽出的牌面（皆由同一副牌不重複抽出）】");
+    reading.spreads.forEach((spread, sIdx) => {
+      const cards = spread.cardNumbers.map((num) => DECK.find((c) => c.number === num));
+      const posCount = cards.filter((c) => c.polarity === "positive").length;
+      const cauCount = cards.filter((c) => c.polarity === "caution").length;
+      lines.push(
+        `■ 選項 ${sIdx + 1}：${spread.title}（順流 ${posCount} 張／覺察 ${cauCount} 張）`
+      );
+      cards.forEach((card, i) => {
+        lines.push(`  ${i + 1}. ${positions[i]?.name || `第${i + 1}張`}（${positions[i]?.prompt || ""}）：${formatCardBrief(card)}`);
+      });
+      lines.push(
+        `  ▸ 相鄰聯結參考：「${cards[0].name}＋${cards[1].name}」→「${cards[1].name}＋${cards[2].name}」`
+      );
+      lines.push("");
+    });
+
+    lines.push(
+      "【希望你協助我深度比較的方向】",
+      "1. 請逐一將每個選項的 3 張牌串成一段貼近我問題的完整故事（起點 → 過程轉折 → 發展走向）。",
+      "2. 請橫向對比這幾個選項的「優勢助力」、「隱性代價／考驗」與「節奏快慢」。",
+      "3. 不必替我直接下決定，但請幫我整理：如果我最重視穩定／成長／內心自在，分別更貼近哪一個選項？",
+      "4. 在我正式做決定前，這副牌建議我先確認哪一件關鍵細節？"
+    );
+  } else if (reading.mode === "five") {
+    const spread = reading.spreads[0];
+    const cards = spread.cardNumbers.map((num) => DECK.find((c) => c.number === num));
+    lines.push(`【抽出的五張牌面｜${spread.title}】`);
+    cards.forEach((card, i) => {
+      const coreMark = i === 2 ? " ★中心核心牌" : "";
+      lines.push(`  ${i + 1}. ${positions[i]?.name || `第${i + 1}張`}${coreMark}（${positions[i]?.prompt || ""}）：${formatCardBrief(card)}`);
+    });
+    lines.push(
+      "",
+      "【雷諾曼結構聯結線索】",
+      `- 中心主軸牌（第 3 張）：${cards[2].name}（整件事最關鍵的核心與轉折點）`,
+      `- 前後連續牌組：${cards[0].name}＋${cards[1].name} → ${cards[1].name}＋${cards[2].name} → ${cards[2].name}＋${cards[3].name} → ${cards[3].name}＋${cards[4].name}`,
+      `- 鏡像呼應牌（Mirroring）：外層「${cards[0].name} ↔ ${cards[4].name}」（起因與走向呼應）、內層「${cards[1].name} ↔ ${cards[3].name}」（現況與行動呼應）`,
+      "",
+      "【希望你協助我深度解讀的方向】",
+      "1. 緊扣我的問題，將這五張牌以「中心牌＋相鄰組合＋鏡像呼應」串成完整的現況剖析。",
+      "2. 這件事目前卡住或正在轉折的真正核心是什麼？我可能忽略了哪個盲點？",
+      "3. 針對「建議」與「可能趨勢」，給我 2～3 個具體、溫和且能立刻落地的行動步驟。",
+      "4. 最後請給我一段溫暖而有力量的結語，幫助我帶著平靜與清明往前走。"
+    );
+  } else if (reading.mode === "nine") {
+    const spread = reading.spreads[0];
+    const cards = spread.cardNumbers.map((num) => DECK.find((c) => c.number === num));
+    const posCount = cards.filter((c) => c.polarity === "positive").length;
+    const cauCount = cards.filter((c) => c.polarity === "caution").length;
+
+    lines.push(
+      `【抽出的九宮格 3×3 矩陣｜${spread.title}】`,
+      `  上排（思維／外在動態）：[1.${cards[0].name}] — [2.${cards[1].name}] — [3.${cards[2].name}]`,
+      `  中排（當下／核心主軸）：[4.${cards[3].name}] — [★5.${cards[4].name}] — [6.${cards[5].name}]`,
+      `  下排（根基／行動趨勢）：[7.${cards[6].name}] — [8.${cards[7].name}] — [9.${cards[8].name}]`,
+      `  整體能量分布：順流 ${posCount} 張／覺察 ${cauCount} 張`,
+      "",
+      "【各宮位完整牌卡】"
+    );
+    cards.forEach((card, i) => {
+      const coreMark = i === 4 ? " ★正中央主軸" : "";
+      lines.push(`  ${i + 1}. ${positions[i]?.name || `第${i + 1}宮`}${coreMark}（${positions[i]?.prompt || ""}）：${formatCardBrief(card)}`);
+    });
+    lines.push(
+      "",
+      "【九宮格關鍵閱讀軸線】",
+      `- 中心主軸：${cards[4].name}`,
+      `- 時間縱軸：過去（${cards[0].name}、${cards[3].name}、${cards[6].name}）→ 現在（${cards[1].name}、${cards[4].name}、${cards[7].name}）→ 未來（${cards[2].name}、${cards[5].name}、${cards[8].name}）`,
+      `- 四角延伸脈絡（Corners）：${cards[0].name}、${cards[2].name}、${cards[6].name}、${cards[8].name}`,
+      `- 對角線聯動：${cards[0].name}→${cards[4].name}→${cards[8].name} ｜ ${cards[2].name}→${cards[4].name}→${cards[6].name}`,
+      "",
+      "【希望你協助我深度解讀的方向】",
+      "1. 緊扣我的問題，以中心牌「" + cards[4].name + "」為核心，綜合橫排（思想／當下／根基）與縱列（過去／現在／未來）描繪全貌。",
+      "2. 四角牌與對角線透露了哪些潛在伏筆或意想不到的助力？",
+      "3. 面對這個局勢，接下來 1～3 個月最值得把握的關鍵行動與心態調整是什麼？",
+      "4. 請用溫暖、穩定人心的口吻給我一份清晰總結。"
+    );
+  }
+
+  lines.push(
+    "",
+    "（可選補充：關於這件事，我目前的背景與內心真實感受是：【可在此補充幾句現況，AI 會解得更準確】）"
+  );
+
+  return lines.join("\n");
+}
+
+async function handleCopyLenormandAiPrompt() {
+  if (!currentReading) return;
+  const promptText = buildLenormandAiPrompt(currentReading);
+  if (!lenormandAiPreview.hidden) {
+    lenormandAiPreview.textContent = promptText;
+  }
+  try {
+    await navigator.clipboard.writeText(promptText);
+    showToast("已複製雷諾曼 AI 深度解牌指令，可直接貼給 ChatGPT / Gemini");
+  } catch {
+    lenormandAiPreview.textContent = promptText;
+    lenormandAiPreview.hidden = false;
+    toggleAiPreviewButton.setAttribute("aria-expanded", "true");
+    toggleAiPreviewButton.textContent = "收合預覽";
+    showToast("已展開指令內容，請手動選取複製");
+  }
+}
+
+copyAiPromptButton?.addEventListener("click", handleCopyLenormandAiPrompt);
+copyAiPromptBottomButton?.addEventListener("click", handleCopyLenormandAiPrompt);
+
+toggleAiPreviewButton?.addEventListener("click", () => {
+  if (!currentReading) return;
+  const willShow = lenormandAiPreview.hidden;
+  if (willShow) {
+    lenormandAiPreview.textContent = buildLenormandAiPrompt(currentReading);
+  }
+  lenormandAiPreview.hidden = !willShow;
+  toggleAiPreviewButton.setAttribute("aria-expanded", String(willShow));
+  toggleAiPreviewButton.textContent = willShow ? "收合預覽" : "預覽指令內容";
 });
 
 copyTextButton.addEventListener("click", async () => {

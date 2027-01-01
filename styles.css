@@ -999,27 +999,35 @@ button:focus-visible {
   color: var(--caution-fg);
 }
 
-.card-emblem-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 68px;
-  height: 68px;
-  margin: 6px auto 12px;
+.card-art-frame {
+  position: relative;
+  width: min(176px, 100%);
+  aspect-ratio: 3 / 4;
+  margin: 6px auto 14px;
   border: 1px solid var(--gold-soft);
-  border-radius: 50%;
-  background: var(--bg-subtle);
-  color: var(--text-heading);
+  border-radius: 14px;
+  overflow: hidden;
+  background: #f7f2e5;
+  box-shadow: 0 6px 18px rgba(52, 67, 55, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.45);
 }
 
-.card-svg {
-  width: 44px;
-  height: 44px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.65;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.card-art-frame.is-library-art {
+  width: min(160px, 100%);
+  margin: 8px auto 12px;
+}
+
+.card-art-img,
+.card-art-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+
+.library-card:hover .card-art-img,
+.library-card:hover .card-art-svg {
+  transform: scale(1.03);
 }
 
 .card-title-row {

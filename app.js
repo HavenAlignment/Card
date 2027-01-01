@@ -1,5 +1,5 @@
 import { DECK, POLARITY_META, SPREAD_POSITIONS } from "./data/deck.js";
-import { CARD_ICONS } from "./data/icons.js";
+import { CARD_ICONS, ILLUSTRATED_CARD_NUMBERS, STORYBOOK_FRAME_DEFS } from "./data/icons.js";
 import { initZiwei } from "./ziwei.js";
 import { initIching } from "./iching.js";
 
@@ -103,13 +103,38 @@ function drawCards(count) {
   return shuffled.slice(0, count);
 }
 
-function createCardSvg(cardNumber) {
+function createCardFallbackSvg(cardNumber) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 64 64");
-  svg.setAttribute("class", "card-svg");
+  svg.setAttribute("viewBox", "0 0 120 160");
+  svg.setAttribute("class", "card-art-svg");
   svg.setAttribute("aria-hidden", "true");
-  svg.innerHTML = CARD_ICONS[cardNumber] || "";
+  const scopedDefs = STORYBOOK_FRAME_DEFS.replace(/sb(Paper|Glow|Corner)/g, (_, k) => `sb${k}_${cardNumber}`);
+  svg.innerHTML = `${scopedDefs}${CARD_ICONS[cardNumber] || ""}`;
   return svg;
+}
+
+function createCardArtwork(card) {
+  const frame = document.createElement("div");
+  frame.className = "card-art-frame";
+
+  if (ILLUSTRATED_CARD_NUMBERS.has(card.number)) {
+    const img = document.createElement("img");
+    img.className = "card-art-img";
+    img.src = `assets/cards/${formatCardNumber(card.number)}.jpg`;
+    img.alt = `雷諾曼第 ${formatCardNumber(card.number)} 號牌：${card.name}`;
+    img.width = 480;
+    img.height = 640;
+    img.loading = "lazy";
+    img.decoding = "async";
+    img.addEventListener("error", () => {
+      frame.replaceChildren(createCardFallbackSvg(card.number));
+    });
+    frame.appendChild(img);
+  } else {
+    frame.appendChild(createCardFallbackSvg(card.number));
+  }
+
+  return frame;
 }
 
 function formatCardNumber(num) {
@@ -294,9 +319,7 @@ function createCardFrontContent(card, position, isCore) {
 
   topRow.append(posBadge, polarityPill);
 
-  const emblemBox = document.createElement("div");
-  emblemBox.className = "card-emblem-box";
-  emblemBox.appendChild(createCardSvg(card.number));
+  const artFrame = createCardArtwork(card);
 
   const titleRow = document.createElement("div");
   titleRow.className = "card-title-row";
@@ -331,7 +354,7 @@ function createCardFrontContent(card, position, isCore) {
   posPrompt.className = "card-pos-prompt";
   posPrompt.textContent = `位置意涵｜${position.prompt}`;
 
-  front.append(topRow, emblemBox, titleRow, kwWrap, meaning, advice, posPrompt);
+  front.append(topRow, artFrame, titleRow, kwWrap, meaning, advice, posPrompt);
   return front;
 }
 
@@ -1099,9 +1122,8 @@ function renderLibrary() {
     pill.textContent = polarityInfo.label;
     top.append(numSpan, pill);
 
-    const emblem = document.createElement("div");
-    emblem.className = "card-emblem-box";
-    emblem.appendChild(createCardSvg(card.number));
+    const artFrame = createCardArtwork(card);
+    artFrame.classList.add("is-library-art");
 
     const title = document.createElement("h3");
     title.style.textAlign = "center";
@@ -1126,7 +1148,7 @@ function renderLibrary() {
     advice.className = "card-advice";
     advice.textContent = `提醒：${card.advice}。`;
 
-    el.append(top, emblem, title, kwWrap, meaning, advice);
+    el.append(top, artFrame, title, kwWrap, meaning, advice);
     libraryGrid.appendChild(el);
   });
 }

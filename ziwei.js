@@ -91,6 +91,7 @@ export function initZiwei(showToast) {
   const leapWrap = document.getElementById("zwLeapWrap");
   const leapCheckbox = document.getElementById("zwLeapMonth");
   const downloadButton = document.getElementById("zwDownloadButton");
+  const printButton = document.getElementById("zwPrintButton");
   const copyButton = document.getElementById("zwCopyButton");
   const errorEl = document.getElementById("zwError");
   const chartStage = document.getElementById("zwChartStage");
@@ -99,6 +100,7 @@ export function initZiwei(showToast) {
   const copyAiPromptButton = document.getElementById("zwCopyAiPromptButton");
 
   const scopePills = chartStage.querySelectorAll(".zw-scope-pill");
+  const chartThemePills = chartStage.querySelectorAll(".zw-chart-theme-pill");
   const decadalPickerWrap = document.getElementById("zwDecadalPickerWrap");
   const decadalSelect = document.getElementById("zwDecadalSelect");
   const yearPickerWrap = document.getElementById("zwYearPickerWrap");
@@ -112,15 +114,42 @@ export function initZiwei(showToast) {
   const genderBtns = form.querySelectorAll("[data-zw-gender]");
   const calendarBtns = form.querySelectorAll("[data-zw-calendar]");
 
+  const CHART_THEME_KEY = "haven_ziwei_chart_theme";
   let currentChart = null;
   let currentMeta = null;
   let currentScope = "origin"; // "origin" | "decadal" | "yearly"
   let currentTargetYear = new Date().getFullYear();
   let selectedDecadalBranch = null;
+  let selectedHighlightBranch = null;
   let currentHoroscope = null;
   let currentDecadalData = null;
   let currentFortune = null;
   let fortuneZoomMode = "fit"; // "fit" | "expanded"
+  let currentChartTheme = localStorage.getItem(CHART_THEME_KEY) === "light" ? "light" : "dark";
+
+  function applyChartTheme(theme, { persist = true } = {}) {
+    currentChartTheme = theme === "light" ? "light" : "dark";
+    astrolabeEl.setAttribute("data-chart-theme", currentChartTheme);
+    chartThemePills.forEach((btn) => {
+      const active = btn.dataset.zwChartTheme === currentChartTheme;
+      btn.classList.toggle("is-active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    if (persist) {
+      localStorage.setItem(CHART_THEME_KEY, currentChartTheme);
+    }
+    if (selectedHighlightBranch) {
+      drawSanfangLines(selectedHighlightBranch);
+    }
+  }
+
+  applyChartTheme(currentChartTheme, { persist: false });
+
+  chartThemePills.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      applyChartTheme(btn.dataset.zwChartTheme);
+    });
+  });
 
   // Populate Month & Day selects
   for (let m = 1; m <= 12; m++) {
@@ -436,13 +465,19 @@ export function initZiwei(showToast) {
       [tri1, tri2]
     ];
 
+    const lineStroke =
+      astrolabeEl.getAttribute("data-chart-theme") === "light"
+        ? "rgba(31, 41, 55, 0.34)"
+        : "rgba(255, 255, 255, 0.36)";
+
     segments.forEach(([a, b]) => {
       const line = document.createElementNS(ns, "line");
+      line.setAttribute("class", "zw-sanfang-line");
       line.setAttribute("x1", String(a[0]));
       line.setAttribute("y1", String(a[1]));
       line.setAttribute("x2", String(b[0]));
       line.setAttribute("y2", String(b[1]));
-      line.setAttribute("stroke", "rgba(255, 255, 255, 0.36)");
+      line.setAttribute("stroke", lineStroke);
       line.setAttribute("stroke-width", "0.75");
       line.setAttribute("stroke-dasharray", "2 2");
       svg.appendChild(line);
@@ -452,6 +487,7 @@ export function initZiwei(showToast) {
   function highlightSanfang(selectedBranch) {
     const idx = BRANCH_ORDER.indexOf(selectedBranch);
     if (idx === -1) return;
+    selectedHighlightBranch = selectedBranch;
 
     const relatedBranches = new Set([
       selectedBranch,
@@ -876,6 +912,7 @@ export function initZiwei(showToast) {
 
       chartStage.hidden = false;
       downloadButton.hidden = false;
+      if (printButton) printButton.hidden = false;
       copyButton.hidden = false;
       chartStage.scrollIntoView({ behavior: "smooth", block: "nearest" });
     } catch (err) {
@@ -925,8 +962,9 @@ export function initZiwei(showToast) {
       const { default: html2canvas } = await import(
         "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/+esm"
       );
+      const isLightChart = currentChartTheme === "light";
       const canvas = await html2canvas(astrolabeEl, {
-        backgroundColor: "#181a1d",
+        backgroundColor: isLightChart ? "#ffffff" : "#181a1d",
         scale: 2,
         useCORS: true
       });
@@ -937,7 +975,8 @@ export function initZiwei(showToast) {
           : currentScope === "decadal" && currentDecadalData
             ? `-${currentDecadalData.range[0]}至${currentDecadalData.range[1]}歲大限`
             : "";
-      link.download = `${currentMeta.nickname}-紫微命盤${scopeSuffix}.png`;
+      const themeSuffix = isLightChart ? "-淺色" : "";
+      link.download = `${currentMeta.nickname}-紫微命盤${scopeSuffix}${themeSuffix}.png`;
       link.href = canvas.toDataURL("image/png");
       link.click();
       showToast?.("已下載紫微命盤圖檔");
@@ -948,6 +987,32 @@ export function initZiwei(showToast) {
       downloadButton.disabled = false;
       downloadButton.textContent = origText;
     }
+  });
+
+  let prePrintChartTheme = null;
+  window.addEventListener("beforeprint", () => {
+    if (!currentChart) return;
+    prePrintChartTheme = currentChartTheme;
+    document.body.classList.add("is-printing-ziwei");
+    applyChartTheme("light", { persist: false });
+  });
+
+  window.addEventListener("afterprint", () => {
+    document.body.classList.remove("is-printing-ziwei");
+    if (prePrintChartTheme) {
+      applyChartTheme(prePrintChartTheme, { persist: false });
+      prePrintChartTheme = null;
+    }
+  });
+
+  printButton?.addEventListener("click", () => {
+    if (!currentChart || !currentMeta) return;
+    prePrintChartTheme = currentChartTheme;
+    document.body.classList.add("is-printing-ziwei");
+    applyChartTheme("light", { persist: false });
+    requestAnimationFrame(() => {
+      window.print();
+    });
   });
 
   copyAiPromptButton?.addEventListener("click", async () => {

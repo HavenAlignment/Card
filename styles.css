@@ -2840,3 +2840,297 @@ button:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================================
+   ZI WEI LIGHT / INK-SAVING CHART THEME & PRINT STYLES
+   ========================================================= */
+
+.zw-controls-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.zw-chart-theme-pills {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-subtle);
+}
+
+.zw-chart-theme-pill {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.zw-chart-theme-pill:hover {
+  color: var(--text);
+}
+
+.zw-chart-theme-pill.is-active {
+  background: var(--sage-strong);
+  color: #fffdf8;
+}
+
+[data-theme="dark"] .zw-chart-theme-pill.is-active {
+  color: #121814;
+}
+
+/* Light Ink-Saving Astrolabe Theme */
+.zw-astrolabe[data-chart-theme="light"] {
+  background: #b8c0c8;
+  border: 2px solid #6b7280;
+  color: #1f2937;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-center,
+.zw-astrolabe[data-chart-theme="light"] .zw-palace {
+  background: #ffffff;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-palace:hover {
+  background: #f8faf8;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-palace.is-selected {
+  background: #fffbeb;
+  box-shadow: inset 0 0 0 2px #b48a3e;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-palace.is-sanfang {
+  background: #f0f9ff;
+  box-shadow: inset 0 0 0 1.5px rgba(2, 132, 199, 0.55);
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-center-brand {
+  color: #1f2937;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-center-meta {
+  color: #111827;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-center-lines {
+  color: #374151;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-bazi-label,
+.zw-astrolabe[data-chart-theme="light"] .zw-bazi-head {
+  color: #6b7280;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .el-wood { color: #15803d; }
+.zw-astrolabe[data-chart-theme="light"] .el-fire { color: #c83328; }
+.zw-astrolabe[data-chart-theme="light"] .el-earth { color: #9a6700; }
+.zw-astrolabe[data-chart-theme="light"] .el-metal { color: #374151; }
+.zw-astrolabe[data-chart-theme="light"] .el-water { color: #1d64a8; }
+
+.zw-astrolabe[data-chart-theme="light"] .zw-sihua-legend {
+  color: #374151;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-sihua-layer-tag.is-natal {
+  background: #f3f4f6;
+  color: #1f2937;
+  border: 1px solid #d1d5db;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-sihua-layer-tag.is-decadal {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #7dd3fc;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-sihua-layer-tag.is-yearly {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-center-focus {
+  border-color: #d1d5db;
+  background: #f8fafc;
+  color: #1f2937;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-star-col--major .zw-star-vert {
+  color: #0f766e;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-star-col--minor .zw-star-vert {
+  color: #9a6700;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-star-col--malefic .zw-star-vert {
+  color: #6d28d9;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-star-col--adj .zw-star-vert {
+  color: #4b5563;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-star-bright,
+.zw-astrolabe[data-chart-theme="light"] .zw-ages-row,
+.zw-astrolabe[data-chart-theme="light"] .zw-gods-left,
+.zw-astrolabe[data-chart-theme="light"] .zw-changsheng {
+  color: #4b5563;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-decadal-range,
+.zw-astrolabe[data-chart-theme="light"] .zw-gz-vert {
+  color: #111827;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-mutagen-pill--decadal {
+  background: #e0f2fe;
+  border: 1.5px solid #0284c7;
+  box-shadow: none;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-mutagen-pill--yearly {
+  background: #fef3c7;
+  border: 1.5px solid #d97706;
+  box-shadow: none;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-mutagen-pill.mutagen--lu { color: #15803d; }
+.zw-astrolabe[data-chart-theme="light"] .zw-mutagen-pill.mutagen--quan { color: #7e22ce; }
+.zw-astrolabe[data-chart-theme="light"] .zw-mutagen-pill.mutagen--ke { color: #0369a1; }
+.zw-astrolabe[data-chart-theme="light"] .zw-mutagen-pill.mutagen--ji { color: #b91c1c; }
+
+.zw-astrolabe[data-chart-theme="light"] .zw-scope-badge--decadal {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #7dd3fc;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-scope-badge--decadal.is-scope-life {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+  box-shadow: none;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-scope-badge--yearly {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fcd34d;
+}
+
+.zw-astrolabe[data-chart-theme="light"] .zw-scope-badge--yearly.is-scope-life {
+  background: #d97706;
+  color: #ffffff;
+  border-color: #d97706;
+  box-shadow: none;
+}
+
+/* =========================================================
+   PRINT STYLES (紙本省墨列印排版)
+   ========================================================= */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+
+  .ambient-bg,
+  .topbar,
+  .profile,
+  .intro,
+  .site-footer,
+  .toast,
+  #ziweiForm,
+  .zw-view-controls,
+  .zw-hint,
+  .zw-fortune-controls,
+  .zw-ai-btn {
+    display: none !important;
+  }
+
+  .app-shell {
+    width: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .panel,
+  .zw-chart-stage {
+    border: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    backdrop-filter: none !important;
+  }
+
+  .zw-astrolabe-scroll {
+    overflow: visible !important;
+  }
+
+  .zw-astrolabe {
+    min-width: 0 !important;
+    width: 100% !important;
+    grid-template-rows: repeat(4, minmax(150px, auto)) !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .zw-astrolabe .zw-palace.is-selected,
+  .zw-astrolabe .zw-palace.is-sanfang {
+    background: #ffffff !important;
+  }
+
+  .zw-sanfang-line {
+    stroke: rgba(31, 41, 55, 0.38) !important;
+  }
+
+  .zw-fortune-section {
+    margin-top: 14px !important;
+    padding: 14px !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: 1px solid #d1d5db !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .zw-fortune-svg {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .zw-reading-section {
+    margin-top: 14px !important;
+    padding-top: 12px !important;
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .zw-reading-card {
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: 1px solid #d1d5db !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

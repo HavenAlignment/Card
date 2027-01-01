@@ -984,7 +984,7 @@ export function initZiwei(showToast) {
           ? `${dec.range[0]}~${dec.range[1]}歲大限`
           : "本命";
     const lines = [
-      `【${currentMeta.nickname}｜紫微斗數命盤（${scopeTitle}）】`,
+      `【紫微斗數命盤摘要（${scopeTitle}）】`,
       `性別：${currentMeta.gender}命（屬${currentChart.zodiac}）`,
       `國曆：${currentChart.solarDate}｜農曆：${currentChart.lunarDate}`,
       `八字：${currentChart.chineseDate}｜時辰：${currentChart.time}`,

@@ -854,6 +854,7 @@ function buildLenormandAiPrompt(reading) {
     "",
     "【解牌語氣與原則】",
     "- 請緊扣我真實想問的事情與每個牌位脈絡來翻譯牌意，不要只條列單張牌的字典解釋，請重視雷諾曼「相鄰兩張牌互相修飾、前後連動」的句法解讀。",
+    "- 請直接以「你」或「問事者」稱呼提問者，全程無須提及、假設或套用任何特定人名或暱稱。",
     "- 請以溫暖、清明、穩定且有建設性的口吻回應；不宿命論、不製造焦慮，幫助我看見當下盲點、內在感受，以及具體可落地的溫柔行動。",
     "",
     "【我的求問事項】",
@@ -1004,7 +1005,7 @@ toggleAiPreviewButton?.addEventListener("click", () => {
 copyTextButton.addEventListener("click", async () => {
   if (!currentReading) return;
   const lines = [
-    "【玥珩｜雷諾曼牌卡占卜】",
+    "【雷諾曼牌卡占卜摘要】",
     currentReading.question ? `問題：${currentReading.question}` : "問題：自我探索",
     ""
   ];

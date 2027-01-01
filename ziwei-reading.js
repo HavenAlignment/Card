@@ -397,9 +397,9 @@ export function buildZiweiAiPrompt(chart, meta, { scope = "origin", targetYear =
 
   const lines = [
     "請你扮演一位專業、溫潤且具建設性的紫微斗數命理顧問，幫我深度解析以下這張紫微斗數命盤：",
+    "（稱呼提醒：請直接以「你」或「命主」稱呼問事者，全程無須提及、假設或套用任何特定人名或暱稱。）",
     "",
-    "【命主基本資料】",
-    `- 暱稱：${meta.nickname}`,
+    "【命盤基本資料】",
     `- 性別：${meta.gender}命（屬${chart.zodiac}）`,
     `- 五行局：${chart.fiveElementsClass}`,
     `- 國曆：${chart.solarDate}（${chart.time} ${chart.timeRange}）`,

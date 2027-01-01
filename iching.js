@@ -424,7 +424,7 @@ export function initIching(showToast) {
     if (!currentCast) return;
     const { question, origData, transData, changingIndices, methodName } = currentCast;
     const lines = [
-      "【玥珩｜周易易經占卜】",
+      "【周易易經占卜摘要】",
       question ? `問題：${question}` : "問題：近期時運探索",
       `起卦方式：${methodName}`,
       `本卦：${origData.name}（${origData.upper}上${origData.lower}下）`,
@@ -459,6 +459,7 @@ export function initIching(showToast) {
 
     const prompt = [
       "請你扮演一位通曉《周易》哲學、溫潤且具洞察力的國學顧問，為我深度解析本次易經占卜：",
+      "（稱呼提醒：請直接以「你」或「問事者」稱呼提問者，全程無須提及、假設或套用任何特定人名或暱稱。）",
       "",
       `【求問事項】${question || "未明確輸入，請探討整體處境與行事方針"}`,
       `【起卦方法】${methodName}`,

@@ -6,7 +6,10 @@
  *   with matching 4-corner sage botanical flourishes) used seamlessly for cards awaiting
  *   bespoke image generation or as offline/error fallbacks.
  */
-export const ILLUSTRATED_CARD_NUMBERS = new Set([1, 2, 6, 7, 9, 12, 13, 14, 17, 18, 19]);
+export const ILLUSTRATED_CARD_NUMBERS = new Set([
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
+  13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 27
+]);
 
 export const STORYBOOK_FRAME_DEFS = `
   <defs>

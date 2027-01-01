@@ -1473,6 +1473,10 @@ button:focus-visible {
   font-weight: 600;
 }
 
+.zw-year-picker[hidden] {
+  display: none;
+}
+
 .zw-year-picker select {
   min-height: 36px;
   padding: 4px 10px;
@@ -3035,6 +3039,22 @@ button:focus-visible {
   box-shadow: none;
 }
 
+.zw-boundary-note {
+  margin: 0 0 8px;
+  padding: 9px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(196, 154, 72, 0.35);
+  background: rgba(196, 154, 72, 0.1);
+  color: var(--ink);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+:root[data-theme="dark"] .zw-boundary-note {
+  border-color: rgba(212, 168, 79, 0.35);
+  background: rgba(212, 168, 79, 0.12);
+}
+
 /* =========================================================
    PRINT STYLES (紙本省墨列印排版)
    ========================================================= */
@@ -3058,6 +3078,7 @@ button:focus-visible {
   .toast,
   #ziweiForm,
   .zw-view-controls,
+  .zw-boundary-note,
   .zw-hint,
   .zw-fortune-controls,
   .zw-ai-btn {

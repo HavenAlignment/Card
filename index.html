@@ -265,11 +265,11 @@
                 <button class="zw-scope-pill" type="button" data-zw-scope="decadal" aria-pressed="false">
                   <span id="zwDecadalBtnLabel">大限盤</span>
                 </button>
-                <button class="zw-scope-pill" type="button" data-zw-scope="yearly" data-zw-preset-year="2026" aria-pressed="false">
-                  <span id="zwYearly2026Label">2026 丙午流年</span>
+                <button class="zw-scope-pill" type="button" data-zw-scope="yearly" data-zw-yearly-slot="current" aria-pressed="false">
+                  <span id="zwYearlyCurrentLabel">今年流年</span>
                 </button>
-                <button class="zw-scope-pill" type="button" data-zw-scope="yearly" data-zw-preset-year="2027" aria-pressed="false">
-                  <span id="zwYearly2027Label">2027 丁未流年</span>
+                <button class="zw-scope-pill" type="button" data-zw-scope="yearly" data-zw-yearly-slot="next" aria-pressed="false">
+                  <span id="zwYearlyNextLabel">明年流年</span>
                 </button>
               </div>
 
@@ -291,6 +291,7 @@
               </div>
             </div>
 
+            <p id="zwYearBoundaryNote" class="zw-boundary-note" hidden></p>
             <p class="zw-hint">提示：點擊任一宮位，可高亮顯示該宮的「三方四正」（對宮與三合宮）並查看星曜詳情。</p>
             <div class="zw-astrolabe-scroll">
               <div id="zwAstrolabe" class="zw-astrolabe" data-chart-theme="dark" aria-label="紫微斗數十二宮命盤"></div>

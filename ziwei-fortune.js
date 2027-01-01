@@ -51,6 +51,128 @@ export function getYearGanZhi(year) {
   return { stem, branch, label: `${stem}${branch}` };
 }
 
+/**
+ * Returns the birth year in the Lunar calendar (used by Zi Wei Dou Shu for nominal age & decadals).
+ * Falls back to the solar birth year if rawDates is unavailable.
+ */
+export function getBirthLunarYear(chart) {
+  const rawLunar = chart?.rawDates?.lunarDate?.lunarYear;
+  if (Number.isInteger(rawLunar)) return rawLunar;
+  const solarYear = Number.parseInt(String(chart?.solarDate || "").split("-")[0], 10);
+  return Number.isInteger(solarYear) ? solarYear : null;
+}
+
+const lunarNewYearCache = new Map();
+
+function formatYmd(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const d = String(dateObj.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Finds the exact Gregorian date (YYYY-MM-DD) of Lunar New Year (農曆正月初一)
+ * for `ziweiYear` by binary-searching iztro's own horoscope calendar boundary.
+ */
+export function findLunarNewYearDate(chart, ziweiYear) {
+  if (lunarNewYearCache.has(ziweiYear)) {
+    return lunarNewYearCache.get(ziweiYear);
+  }
+  if (!chart?.horoscope || !Number.isInteger(ziweiYear)) return null;
+
+  const targetBranch = getYearGanZhi(ziweiYear).branch;
+  // Lunar New Year always falls between Jan 20 and Feb 22 (use integer day offset to avoid DST drift)
+  let lo = 0;
+  let hi = 33;
+  let foundDate = null;
+
+  try {
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const dt = new Date(ziweiYear, 0, 20 + mid);
+      const dateStr = `${dt.getFullYear()}-${dt.getMonth() + 1}-${dt.getDate()}`;
+      const h = chart.horoscope(dateStr);
+      if (h?.yearly?.earthlyBranch === targetBranch) {
+        foundDate = dt;
+        hi = mid - 1;
+      } else {
+        lo = mid + 1;
+      }
+    }
+  } catch {
+    return null;
+  }
+
+  const result = foundDate ? formatYmd(foundDate) : null;
+  if (result) lunarNewYearCache.set(ziweiYear, result);
+  return result;
+}
+
+/**
+ * Returns { startDate, endDate } (YYYY-MM-DD) for a Zi Wei lunar year (正月初一 ~ 除夕).
+ */
+export function getZiweiYearRange(chart, ziweiYear) {
+  const startDate = findLunarNewYearDate(chart, ziweiYear);
+  const nextStart = findLunarNewYearDate(chart, ziweiYear + 1);
+  let endDate = null;
+  if (nextStart) {
+    const [y, m, d] = nextStart.split("-").map(Number);
+    const eve = new Date(y, m - 1, d - 1);
+    endDate = formatYmd(eve);
+  }
+  return { startDate, endDate, nextStart };
+}
+
+/**
+ * Computes the true real-time Zi Wei Dou Shu year, nominal age, and lunar boundary
+ * for `now` (respecting 農曆正月初一 rather than Gregorian Jan 1).
+ */
+export function getActualZiweiTimeContext(chart, now = new Date()) {
+  const gregorianYear = now.getFullYear();
+  const todayIso = formatYmd(now);
+  const birthLunarYear = getBirthLunarYear(chart);
+
+  let actualZiweiYear = gregorianYear;
+  let todayHoroscope = null;
+
+  if (chart?.horoscope) {
+    try {
+      const todayQuery = `${gregorianYear}-${now.getMonth() + 1}-${now.getDate()}`;
+      todayHoroscope = chart.horoscope(todayQuery);
+      const expectedBranch = getYearGanZhi(gregorianYear).branch;
+      if (todayHoroscope?.yearly?.earthlyBranch && todayHoroscope.yearly.earthlyBranch !== expectedBranch) {
+        // Before Lunar New Year (農曆正月初一): still in the previous lunar year!
+        actualZiweiYear = gregorianYear - 1;
+      }
+    } catch {
+      actualZiweiYear = gregorianYear;
+    }
+  }
+
+  const nextZiweiYear = actualZiweiYear + 1;
+  const actualNominalAge =
+    Number.isInteger(birthLunarYear) ? actualZiweiYear - birthLunarYear + 1 : null;
+  const { startDate: currentStartDate, endDate: currentEndDate, nextStart: nextStartDate } =
+    getZiweiYearRange(chart, actualZiweiYear);
+
+  return {
+    todayIso,
+    gregorianYear,
+    birthLunarYear,
+    actualZiweiYear,
+    actualGanZhi: getYearGanZhi(actualZiweiYear),
+    nextZiweiYear,
+    nextGanZhi: getYearGanZhi(nextZiweiYear),
+    actualNominalAge,
+    isPreLunarNewYear: actualZiweiYear < gregorianYear,
+    currentStartDate,
+    currentEndDate,
+    nextStartDate,
+    todayHoroscope
+  };
+}
+
 export function getFortuneTier(score) {
   if (score >= 80) return { label: "鼎盛順流", tone: "peak", color: "#3d8b5e" };
   if (score >= 66) return { label: "順暢向上", tone: "good", color: "#5f9668" };
@@ -146,7 +268,7 @@ function scoreStemMutagensInSanfang(stem, sanfangList) {
  * Computes decadal rankings and year-by-year fortune points across lifespan.
  */
 export function computeLifeFortune(chart) {
-  const birthYear = Number.parseInt(String(chart.solarDate || "").split("-")[0], 10);
+  const birthYear = getBirthLunarYear(chart);
   if (!Number.isInteger(birthYear)) return null;
 
   // Sort palaces by decadal starting age
@@ -312,6 +434,7 @@ export function renderLifeFortuneChart(
   fortuneData,
   {
     selectedYear = new Date().getFullYear(),
+    actualZiweiYear = new Date().getFullYear(),
     zoomMode = "fit", // "fit" | "expanded"
     onSelectYear = null
   } = {}
@@ -320,7 +443,8 @@ export function renderLifeFortuneChart(
   mountEl.replaceChildren();
 
   const { points, decadals, peakDecadal, challengeDecadal } = fortuneData;
-  const currentCalendarYear = new Date().getFullYear();
+  const currentZiweiYr = actualZiweiYear;
+  const nextZiweiYr = actualZiweiYear + 1;
 
   // 1. Top Highlight Summary Pills
   const summaryRow = document.createElement("div");
@@ -333,8 +457,8 @@ export function renderLifeFortuneChart(
     return box;
   };
 
-  const p2026 = points.find((p) => p.year === 2026);
-  const p2027 = points.find((p) => p.year === 2027);
+  const pCurr = points.find((p) => p.year === currentZiweiYr);
+  const pNext = points.find((p) => p.year === nextZiweiYr);
 
   summaryRow.appendChild(
     makeStat(
@@ -352,14 +476,15 @@ export function renderLifeFortuneChart(
       "is-caution"
     )
   );
-  if (p2026 || p2027) {
+  if (pCurr || pNext) {
     const compareBits = [];
-    if (p2026) compareBits.push(`2026 丙午：${p2026.score}分(${p2026.tier.label})`);
-    if (p2027) compareBits.push(`2027 丁未：${p2027.score}分(${p2027.tier.label})`);
+    if (pCurr) compareBits.push(`${pCurr.year} ${pCurr.gz}(目前)：${pCurr.score}分(${pCurr.tier.label})`);
+    if (pNext) compareBits.push(`${pNext.year} ${pNext.gz}：${pNext.score}分(${pNext.tier.label})`);
+    const focusPt = pCurr || pNext;
     summaryRow.appendChild(
       makeStat(
-        "近兩年流年對照",
-        p2027 ? `2027 丁未年 · ${p2027.score} 分` : `2026 丙午年 · ${p2026.score} 分`,
+        "當下與次年流年對照",
+        `${focusPt.year} ${focusPt.gz}年 · ${focusPt.score} 分`,
         compareBits.join(" ｜ "),
         "is-now"
       )
@@ -593,8 +718,8 @@ export function renderLifeFortuneChart(
   linePath.setAttribute("class", "zw-fortune-curve");
   svg.appendChild(linePath);
 
-  // Highlight Markers for 2026, 2027, and currently selected year (staggered to avoid label overlap)
-  const markerYears = [...new Set([currentCalendarYear, 2027, selectedYear])].sort((a, b) => a - b);
+  // Highlight Markers for current actual Zi Wei year, next year, and selected year (staggered)
+  const markerYears = [...new Set([currentZiweiYr, nextZiweiYr, selectedYear])].sort((a, b) => a - b);
   const markersGroup = document.createElementNS(ns, "g");
   let lastLabelX = -999;
 
@@ -693,8 +818,8 @@ export function renderLifeFortuneChart(
     hoverDot.style.display = "none";
     const defaultPt =
       points.find((p) => p.year === selectedYear) ||
-      points.find((p) => p.year === 2027) ||
-      points.find((p) => p.year === currentCalendarYear) ||
+      points.find((p) => p.year === currentZiweiYr) ||
+      points.find((p) => p.year === nextZiweiYr) ||
       points[0];
     updateInspector(defaultPt);
   });
@@ -715,7 +840,7 @@ export function renderLifeFortuneChart(
   // Initialize inspector with currently selected year
   const initialPt =
     points.find((p) => p.year === selectedYear) ||
-    points.find((p) => p.year === currentCalendarYear) ||
+    points.find((p) => p.year === currentZiweiYr) ||
     points[0];
   updateInspector(initialPt);
 

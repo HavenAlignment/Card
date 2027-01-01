@@ -5,6 +5,7 @@ import {
   MUTAGEN_MEANINGS,
   PALACE_THEMES
 } from "./data/ziwei-meanings.js";
+import { getBirthLunarYear, getZiweiYearRange } from "./ziwei-fortune.js";
 
 const BRANCH_ORDER = ["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"];
 
@@ -57,9 +58,9 @@ function brightnessNote(stars) {
 }
 
 export function getCurrentNominalAge(chart, targetYear = new Date().getFullYear()) {
-  const solarYear = Number.parseInt(String(chart.solarDate || "").split("-")[0], 10);
-  if (!Number.isInteger(solarYear)) return null;
-  return targetYear - solarYear + 1;
+  const birthLunarYear = getBirthLunarYear(chart);
+  if (!Number.isInteger(birthLunarYear)) return null;
+  return targetYear - birthLunarYear + 1;
 }
 
 function createReadingBlock(title, badgeText) {
@@ -84,12 +85,13 @@ function createReadingBlock(title, badgeText) {
   return card;
 }
 
-export function renderZiweiReading(container, chart, meta, { scope = "origin", targetYear = new Date().getFullYear(), horoscope = null, decadalData = null } = {}) {
+export function renderZiweiReading(container, chart, meta, { scope = "origin", targetYear = new Date().getFullYear(), actualZiweiYear = null, horoscope = null, decadalData = null } = {}) {
   container.replaceChildren();
 
   const soulPalace = chart.palaces.find((p) => p.name === "命宮");
   const bodyPalace = chart.palaces.find((p) => p.isBodyPalace);
-  const currentAge = getCurrentNominalAge(chart, targetYear);
+  const referenceYear = scope === "origin" && Number.isInteger(actualZiweiYear) ? actualZiweiYear : targetYear;
+  const currentAge = getCurrentNominalAge(chart, referenceYear);
 
   // 1. 本命核心氣質（本命盤顯示）
   if (soulPalace && scope === "origin") {
@@ -226,8 +228,13 @@ export function renderZiweiReading(container, chart, meta, { scope = "origin", t
       `流年命宮落在「${yrLifePalace ? yrLifePalace.name : yrLifeBranch}」`
     );
 
+    const yrRange = getZiweiYearRange(chart, targetYear);
+    const rangeTxt =
+      yrRange.startDate && yrRange.endDate
+        ? `（農曆換年期間：${yrRange.startDate} ～ ${yrRange.endDate}）`
+        : "";
     const p1 = document.createElement("p");
-    p1.textContent = `${targetYear} 年為【${yr.heavenlyStem}${yr.earthlyBranch}年】，流年命宮位於地支【${yrLifeBranch}】（本命「${yrLifePalace?.name || yrLifeBranch}」）。今年的個人心態、行動力與外在機遇，將深受該宮星曜能量影響。`;
+    p1.textContent = `${targetYear} 年為【${yr.heavenlyStem}${yr.earthlyBranch}年】${rangeTxt}，流年命宮位於地支【${yrLifeBranch}】（本命「${yrLifePalace?.name || yrLifeBranch}」）。今年的個人心態、行動力與外在機遇，將深受該宮星曜能量影響。`;
     yrCard.appendChild(p1);
 
     if (Array.isArray(yr.mutagen) && yr.mutagen.length === 4) {
@@ -387,13 +394,19 @@ export function renderZiweiReading(container, chart, meta, { scope = "origin", t
   container.appendChild(domainGrid);
 }
 
-export function buildZiweiAiPrompt(chart, meta, { scope = "origin", targetYear = new Date().getFullYear(), horoscope = null, decadalData = null, fortuneData = null } = {}) {
-  const age = getCurrentNominalAge(chart, targetYear);
+export function buildZiweiAiPrompt(chart, meta, { scope = "origin", targetYear = new Date().getFullYear(), actualZiweiYear = targetYear, horoscope = null, decadalData = null, fortuneData = null } = {}) {
+  const referenceYear = scope === "origin" ? actualZiweiYear : targetYear;
+  const age = getCurrentNominalAge(chart, referenceYear);
   const activeDecadal = age !== null
     ? chart.palaces.find((p) => p.decadal?.range && age >= p.decadal.range[0] && age <= p.decadal.range[1])
     : null;
 
   const yr = horoscope?.yearly;
+  const yrRange = yr ? getZiweiYearRange(chart, targetYear) : null;
+  const yrRangeTxt =
+    yrRange?.startDate && yrRange?.endDate
+      ? `（農曆換年期間：${yrRange.startDate} ～ ${yrRange.endDate}）`
+      : "";
 
   const lines = [
     "請你扮演一位專業、溫潤且具建設性的紫微斗數命理顧問，幫我深度解析以下這張紫微斗數命盤：",
@@ -406,14 +419,14 @@ export function buildZiweiAiPrompt(chart, meta, { scope = "origin", targetYear =
     `- 農曆：${chart.lunarDate}`,
     `- 四柱八字：${chart.chineseDate}`,
     `- 命主：${chart.soul}｜身主：${chart.body}`,
-    `- 當前剖析視角：${scope === "yearly" ? `【流年盤】聚焦 ${targetYear}（${yr?.heavenlyStem || ""}${yr?.earthlyBranch || ""}年）` : scope === "decadal" && decadalData ? `【大限盤】聚焦 ${decadalData.range[0]}~${decadalData.range[1]} 歲大限（${decadalData.heavenlyStem}${decadalData.earthlyBranch} · ${decadalData.palace.name}）` : "【本命盤】全盤性格與格局"}`,
+    `- 當前剖析視角：${scope === "yearly" ? `【流年盤】聚焦 ${targetYear}（${yr?.heavenlyStem || ""}${yr?.earthlyBranch || ""}年）${yrRangeTxt}` : scope === "decadal" && decadalData ? `【大限盤】聚焦 ${decadalData.range[0]}~${decadalData.range[1]} 歲大限（${decadalData.heavenlyStem}${decadalData.earthlyBranch} · ${decadalData.palace.name}）` : "【本命盤】全盤性格與格局"}`,
     decadalData
       ? `- 所選大限資訊：${decadalData.range[0]}~${decadalData.range[1]} 歲${decadalData.startYear ? `（${decadalData.startYear}~${decadalData.endYear}年）` : ""}，大命落本命「${decadalData.palace.name}」（${decadalData.heavenlyStem}${decadalData.earthlyBranch}），大限四化：${decadalData.mutagen?.[0]}化祿、${decadalData.mutagen?.[1]}化權、${decadalData.mutagen?.[2]}化科、${decadalData.mutagen?.[3]}化忌`
       : age !== null && activeDecadal
         ? `- 虛歲歲數：約 ${age} 歲（正行經 ${activeDecadal.decadal.range[0]}~${activeDecadal.decadal.range[1]} 歲大限，大命在本命「${activeDecadal.name}」）`
         : "",
     yr
-      ? `- ${targetYear} 流年干支：${yr.heavenlyStem}${yr.earthlyBranch}年，流年命宮在【${yr.earthlyBranch}宮】，流年四化：${yr.mutagen?.[0]}化祿、${yr.mutagen?.[1]}化權、${yr.mutagen?.[2]}化科、${yr.mutagen?.[3]}化忌`
+      ? `- ${targetYear} 流年干支：${yr.heavenlyStem}${yr.earthlyBranch}年${yrRangeTxt}，流年命宮在【${yr.earthlyBranch}宮】，流年四化：${yr.mutagen?.[0]}化祿、${yr.mutagen?.[1]}化權、${yr.mutagen?.[2]}化科、${yr.mutagen?.[3]}化忌`
       : "",
     fortuneData?.peakDecadal
       ? `- 一生大運起伏參考：黃金高峰大運 ${fortuneData.peakDecadal.startYear}~${fortuneData.peakDecadal.endYear}年（${fortuneData.peakDecadal.palace.name}，${fortuneData.peakDecadal.score}分）；關鍵修煉大運 ${fortuneData.challengeDecadal.startYear}~${fortuneData.challengeDecadal.endYear}年（${fortuneData.challengeDecadal.palace.name}，${fortuneData.challengeDecadal.score}分）`

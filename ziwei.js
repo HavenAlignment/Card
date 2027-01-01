@@ -8,7 +8,10 @@ import {
 import {
   STEM_SIHUA,
   computeLifeFortune,
+  getActualZiweiTimeContext,
+  getBirthLunarYear,
   getYearGanZhi,
+  getZiweiYearRange,
   renderLifeFortuneChart
 } from "./ziwei-fortune.js";
 
@@ -100,6 +103,11 @@ export function initZiwei(showToast) {
   const copyAiPromptButton = document.getElementById("zwCopyAiPromptButton");
 
   const scopePills = chartStage.querySelectorAll(".zw-scope-pill");
+  const yearlyCurrentPill = chartStage.querySelector('[data-zw-yearly-slot="current"]');
+  const yearlyNextPill = chartStage.querySelector('[data-zw-yearly-slot="next"]');
+  const yearlyCurrentLabel = document.getElementById("zwYearlyCurrentLabel");
+  const yearlyNextLabel = document.getElementById("zwYearlyNextLabel");
+  const yearBoundaryNote = document.getElementById("zwYearBoundaryNote");
   const chartThemePills = chartStage.querySelectorAll(".zw-chart-theme-pill");
   const decadalPickerWrap = document.getElementById("zwDecadalPickerWrap");
   const decadalSelect = document.getElementById("zwDecadalSelect");
@@ -117,6 +125,7 @@ export function initZiwei(showToast) {
   const CHART_THEME_KEY = "haven_ziwei_chart_theme";
   let currentChart = null;
   let currentMeta = null;
+  let currentTimeContext = null;
   let currentScope = "origin"; // "origin" | "decadal" | "yearly"
   let currentTargetYear = new Date().getFullYear();
   let selectedDecadalBranch = null;
@@ -196,7 +205,7 @@ export function initZiwei(showToast) {
   // Helper: fetch canonical decadal list from iztro's decadalList() with safe fallback
   function getAllDecadals(chart) {
     if (!chart) return [];
-    const birthYear = Number.parseInt(String(chart.solarDate || "").split("-")[0], 10);
+    const birthYear = getBirthLunarYear(chart);
     if (typeof chart.decadalList === "function") {
       try {
         const list = chart.decadalList();
@@ -249,10 +258,48 @@ export function initZiwei(showToast) {
       });
   }
 
-  // Populate decadal select with all 12 10-year decadals sorted by age
-  function populateDecadalSelect(chart) {
+  // Update the 2 yearly shortcut pills & lunar boundary notice to match real current time
+  function updateYearlyShortcutPills(timeCtx) {
+    if (!timeCtx) return;
+    if (yearlyCurrentPill) {
+      yearlyCurrentPill.dataset.zwPresetYear = String(timeCtx.actualZiweiYear);
+    }
+    if (yearlyCurrentLabel) {
+      yearlyCurrentLabel.textContent = `${timeCtx.actualZiweiYear} ${timeCtx.actualGanZhi.label}流年（今年）`;
+    }
+    if (yearlyNextPill) {
+      yearlyNextPill.dataset.zwPresetYear = String(timeCtx.nextZiweiYear);
+    }
+    if (yearlyNextLabel) {
+      yearlyNextLabel.textContent = `${timeCtx.nextZiweiYear} ${timeCtx.nextGanZhi.label}流年（明年）`;
+    }
+  }
+
+  function renderBoundaryNote(timeCtx) {
+    if (!yearBoundaryNote || !timeCtx) return;
+    const agePart =
+      Number.isInteger(timeCtx.actualNominalAge) && timeCtx.actualNominalAge >= 1
+        ? `（虛歲 ${timeCtx.actualNominalAge} 歲）`
+        : "";
+    if (timeCtx.isPreLunarNewYear && timeCtx.nextStartDate) {
+      yearBoundaryNote.textContent =
+        `紫微換年提醒：紫微斗數以「農曆正月初一」換流年與虛歲。今日（${timeCtx.todayIso}）尚未過農曆新年，實際仍屬【${timeCtx.actualZiweiYear} ${timeCtx.actualGanZhi.label}流年】${agePart}；將於 ${timeCtx.nextStartDate}（農曆正月初一）起正式換入【${timeCtx.nextZiweiYear} ${timeCtx.nextGanZhi.label}流年】。`;
+    } else {
+      const spanTxt =
+        timeCtx.currentStartDate && timeCtx.currentEndDate
+          ? `（${timeCtx.currentStartDate} ～ ${timeCtx.currentEndDate}）`
+          : "";
+      yearBoundaryNote.textContent =
+        `紫微換年基準：以「農曆正月初一」換流年與虛歲。今日（${timeCtx.todayIso}）屬【${timeCtx.actualZiweiYear} ${timeCtx.actualGanZhi.label}流年】${spanTxt}${agePart}。`;
+    }
+    yearBoundaryNote.hidden = false;
+  }
+
+  // Populate decadal select with all 12 10-year decadals sorted by age, matched to actual lunar nominal age
+  function populateDecadalSelect(chart, timeCtx = currentTimeContext) {
     if (!decadalSelect || !chart) return;
-    const nowYear = new Date().getFullYear();
+    const actualAge = timeCtx?.actualNominalAge ?? null;
+    const actualYear = timeCtx?.actualZiweiYear ?? new Date().getFullYear();
     const list = getAllDecadals(chart);
 
     decadalSelect.replaceChildren();
@@ -261,9 +308,11 @@ export function initZiwei(showToast) {
     list.forEach((d) => {
       const [sAge, eAge] = d.range;
       const isNow =
-        d.startYear !== null && d.endYear !== null
-          ? nowYear >= d.startYear && nowYear <= d.endYear
-          : false;
+        Number.isInteger(actualAge)
+          ? actualAge >= sAge && actualAge <= eAge
+          : d.startYear !== null && d.endYear !== null
+            ? actualYear >= d.startYear && actualYear <= d.endYear
+            : false;
       if (isNow) defaultBranch = d.earthlyBranch;
 
       const opt = document.createElement("option");
@@ -284,18 +333,20 @@ export function initZiwei(showToast) {
     setScope("decadal");
   });
 
-  // Populate year select across lifespan (always including 2026 & 2027)
-  function populateYearSelect(startYear, endYear, selectedYear) {
-    const minY = Math.min(startYear, 2020);
-    const maxY = Math.max(endYear, 2035);
-    const birthYear = currentFortune?.birthYear;
+  // Populate year select across lifespan (anchored to actual real-time Zi Wei year)
+  function populateYearSelect(startYear, endYear, selectedYear, timeCtx = currentTimeContext) {
+    const actualYear = timeCtx?.actualZiweiYear ?? new Date().getFullYear();
+    const minY = Math.min(startYear, actualYear - 5);
+    const maxY = Math.max(endYear, actualYear + 10);
+    const birthYear = timeCtx?.birthLunarYear ?? currentFortune?.birthYear;
     yearSelect.replaceChildren();
     for (let y = minY; y <= maxY; y++) {
       const opt = document.createElement("option");
       opt.value = String(y);
       const gz = getYearGanZhi(y).label;
       const ageTxt = Number.isInteger(birthYear) && y >= birthYear ? ` · ${y - birthYear + 1}歲` : "";
-      opt.textContent = `${y} 年（${gz}${ageTxt}）`;
+      const nowTxt = y === actualYear ? " · 今年" : "";
+      opt.textContent = `${y} 年（${gz}${ageTxt}${nowTxt}）`;
       if (y === selectedYear) opt.selected = true;
       yearSelect.appendChild(opt);
     }
@@ -629,8 +680,13 @@ export function initZiwei(showToast) {
       `命主：${chart.soul}　身主：${chart.body}　生肖：${chart.zodiac}`
     ];
     if (currentScope === "yearly" && yr) {
+      const yrRange = getZiweiYearRange(chart, currentTargetYear);
+      const rangeSuffix =
+        yrRange?.startDate && yrRange?.endDate
+          ? `（${yrRange.startDate} ~ ${yrRange.endDate}）`
+          : "";
       lines.push(
-        `流年干支：${currentTargetYear} ${yr.heavenlyStem}${yr.earthlyBranch}年 · 流年命宮在【${yr.earthlyBranch}】`
+        `流年干支：${currentTargetYear} ${yr.heavenlyStem}${yr.earthlyBranch}年${rangeSuffix} · 流命在【${yr.earthlyBranch}】`
       );
     } else if (currentScope === "decadal" && dec) {
       const yrRangeTxt = dec.startYear && dec.endYear ? `（${dec.startYear}~${dec.endYear}年）` : "";
@@ -846,6 +902,7 @@ export function initZiwei(showToast) {
     if (!fortuneChartEl || !currentFortune) return;
     renderLifeFortuneChart(fortuneChartEl, currentFortune, {
       selectedYear: currentTargetYear,
+      actualZiweiYear: currentTimeContext?.actualZiweiYear ?? currentTargetYear,
       zoomMode: fortuneZoomMode,
       onSelectYear: (yr) => {
         setScope("yearly", yr);
@@ -869,6 +926,7 @@ export function initZiwei(showToast) {
     renderZiweiReading(readingContentEl, currentChart, currentMeta, {
       scope: currentScope,
       targetYear: currentTargetYear,
+      actualZiweiYear: currentTimeContext?.actualZiweiYear ?? currentTargetYear,
       horoscope: currentHoroscope,
       decadalData: currentDecadalData
     });
@@ -902,10 +960,14 @@ export function initZiwei(showToast) {
 
       currentChart = chart;
       currentMeta = { nickname, gender, calendar };
+      currentTimeContext = getActualZiweiTimeContext(chart);
+      currentTargetYear = currentTimeContext.actualZiweiYear;
       currentFortune = computeLifeFortune(chart);
-      populateDecadalSelect(chart);
+      updateYearlyShortcutPills(currentTimeContext);
+      renderBoundaryNote(currentTimeContext);
+      populateDecadalSelect(chart, currentTimeContext);
       if (currentFortune) {
-        populateYearSelect(currentFortune.firstYear, currentFortune.lastYear, currentTargetYear);
+        populateYearSelect(currentFortune.firstYear, currentFortune.lastYear, currentTargetYear, currentTimeContext);
       }
       updateHoroscope();
       renderAll();
@@ -1020,6 +1082,7 @@ export function initZiwei(showToast) {
     const promptText = buildZiweiAiPrompt(currentChart, currentMeta, {
       scope: currentScope,
       targetYear: currentTargetYear,
+      actualZiweiYear: currentTimeContext?.actualZiweiYear ?? currentTargetYear,
       horoscope: currentHoroscope,
       decadalData: currentDecadalData,
       fortuneData: currentFortune
